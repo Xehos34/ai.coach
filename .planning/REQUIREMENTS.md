@@ -1,0 +1,209 @@
+# Requirements: FitCoach AI
+
+**Defined:** 2026-03-20
+**Core Value:** Users get a personalized, science-based workout program that adapts weekly based on their logged performance, RPE feedback, and recovery signals
+
+## v1 Requirements
+
+Requirements for initial release. Each maps to roadmap phases.
+
+### Foundation
+
+- [ ] **FOUN-01**: Supabase database schema deployed with all tables, extensions (pgvector, pg_trgm, unaccent), and indexes
+- [ ] **FOUN-02**: Row Level Security policies enforced on every user-data table with two-client Supabase pattern (anon key client-side, service_role server-side only)
+- [ ] **FOUN-03**: Telegram initData HMAC-SHA256 validation via Edge Function issuing custom Supabase JWT
+- [ ] **FOUN-04**: Supabase Auth configured for web app (email/password) with account linking to Telegram identity
+
+### Exercise Database
+
+- [ ] **EXDB-01**: 2,500+ exercises seeded with full metadata (muscle groups, equipment, form cues, video URLs, difficulty)
+- [ ] **EXDB-02**: Embeddings generated for all exercises using text-embedding-3-small (1536 dimensions) with HNSW index
+- [ ] **EXDB-03**: Hybrid search function combining pgvector similarity + full-text tsvector search with RRF scoring
+- [ ] **EXDB-04**: Knowledge base seeded with training science content (exercise science, programming, nutrition, recovery, injury) with embeddings
+
+### Onboarding
+
+- [ ] **ONBR-01**: User can complete conversational onboarding via Telegram bot collecting personal data, goals, experience, schedule, equipment, nutrition preferences, lifestyle, and limitations
+- [ ] **ONBR-02**: System calculates BMR (Mifflin-St Jeor), TDEE, and macro targets upon onboarding completion
+- [ ] **ONBR-03**: User can review and confirm profile summary before program generation begins
+
+### Workout Programming
+
+- [ ] **WKPR-01**: AI generates personalized multi-week workout program using flagship model with exercise-level detail (sets, reps, RPE targets, rest periods, tempo)
+- [ ] **WKPR-02**: Generated programs validate all exercise IDs against exercises table (no phantom references)
+- [ ] **WKPR-03**: Generated programs respect user's available equipment, schedule, experience level, and injuries/limitations
+- [ ] **WKPR-04**: Sets per muscle per week constrained within MEV-MRV bounds for user's experience level
+
+### Workout Coaching
+
+- [ ] **WKCO-01**: User can start today's workout session and receive exercise-by-exercise guidance with form cues and video demos
+- [ ] **WKCO-02**: User can log sets via natural language in Telegram ("80kg x 8 rpe 8") with regex parsing and AI fallback
+- [ ] **WKCO-03**: User can log sets via Mini App UI with weight, reps, and RPE fields
+- [ ] **WKCO-04**: System tracks RPE per set and per session with rolling averages
+- [ ] **WKCO-05**: Auto-progression logic adjusts weight recommendations based on RPE trends and performance
+- [ ] **WKCO-06**: Rest timer available during workout sessions in Mini App
+- [ ] **WKCO-07**: Estimated 1RM auto-calculated from logged sets using Epley formula and stored as strength benchmarks
+
+### Telegram Bot
+
+- [ ] **TGBT-01**: Single webhook router with intent classification routing messages to appropriate workflows
+- [ ] **TGBT-02**: Bot responds to all defined commands (/start, /workout, /log, /weight, /progress, /program, /nutrition, /exercises, /recipes, /settings, /help)
+- [ ] **TGBT-03**: Three-tier AI model routing via OpenRouter (HARD/MEDIUM/EASY) with TRIVIAL tier for non-AI operations
+
+### Telegram Mini App
+
+- [ ] **TGMA-01**: React + Vite Mini App hosted on Cloudflare Pages with Telegram initData auth
+- [ ] **TGMA-02**: Dashboard page showing today's workout, macro summary, and quick actions
+- [ ] **TGMA-03**: Exercise library with search, filters (muscle group, equipment, difficulty), and video demos
+- [ ] **TGMA-04**: Active workout session page with set logging, RPE input, and rest timer
+- [ ] **TGMA-05**: Workout history page with session logs and personal records
+- [ ] **TGMA-06**: Nutrition dashboard showing daily macros vs targets
+- [ ] **TGMA-07**: Meal logging form for manual entry
+- [ ] **TGMA-08**: Recipe browser with filters (dietary tags, meal type, prep time, calories)
+- [ ] **TGMA-09**: Progress page with weight chart, strength benchmark charts, and body measurement trends
+- [ ] **TGMA-10**: Profile and settings page
+
+### Nutrition
+
+- [ ] **NUTR-01**: User can log meals via natural language in Telegram with AI parsing food items and quantities
+- [ ] **NUTR-02**: Macros resolved against USDA FoodData Central API with local caching in food_items table
+- [ ] **NUTR-03**: Daily nutrition summary showing consumed vs target calories, protein, carbs, fat, and fiber
+- [ ] **NUTR-04**: AI suggests meals to help user hit remaining macro targets
+
+### Recipes
+
+- [ ] **RCPE-01**: User can browse system recipes filtered by dietary tags, meal type, prep time, and difficulty
+- [ ] **RCPE-02**: User can request AI-generated recipes matching their macro targets and dietary restrictions
+- [ ] **RCPE-03**: User can save recipes and log a recipe as a meal with one action (auto-fills macros)
+
+### Progress Tracking
+
+- [ ] **PROG-01**: User can log weight via Telegram (/weight 82.5) or Mini App form
+- [ ] **PROG-02**: Weight chart displays trend with 7-day moving average
+- [ ] **PROG-03**: User can log body measurements (monthly prompted via reminder)
+- [ ] **PROG-04**: User can upload progress photos via Telegram or Mini App with categorization (front, back, side)
+- [ ] **PROG-05**: Strength benchmark charts track estimated 1RM per key lift over time
+
+### AI Intelligence
+
+- [ ] **AINT-01**: Weekly AI-powered check-in analyzing weight trends, macro adherence, training volume, RPE averages, and providing actionable recommendations
+- [ ] **AINT-02**: RAG-powered answers to fitness questions using hybrid search over exercise database and knowledge base
+- [ ] **AINT-03**: Deload detection from RPE trend analysis with automatic recommendation when rolling average RPE exceeds threshold
+
+### Automation
+
+- [ ] **AUTO-01**: Scheduled workout reminder on training day mornings
+- [ ] **AUTO-02**: End-of-day nutrition summary if user has logged meals
+- [ ] **AUTO-03**: Weekly check-in prompt (Sunday evening)
+- [ ] **AUTO-04**: n8n Error Trigger workflow with retry logic on all external service calls (OpenRouter, USDA, Telegram)
+- [ ] **AUTO-05**: Per-call AI cost logging to conversation_history with per-user daily cost circuit breaker
+
+### Error Handling
+
+- [ ] **ERRH-01**: All AI API calls have 3 retries with exponential backoff and model-tier fallback
+- [ ] **ERRH-02**: User-facing error messages for common failures (AI timeout, database error, invalid input)
+- [ ] **ERRH-03**: Input validation on all user data (weight 0-500kg, reps 0-100, RPE 1-10, calories 0-10000)
+
+## v2 Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Web App
+
+- **WAPP-01**: Standalone Next.js 15 web app with streaming AI chat via Vercel AI SDK
+- **WAPP-02**: Full feature parity with Telegram Mini App
+- **WAPP-03**: PWA configuration with offline support and home screen install
+- **WAPP-04**: Telegram-to-web account linking via one-time token flow
+- **WAPP-05**: SEO-optimized exercise library pages
+
+### Enhanced Features
+
+- **ENHF-01**: Household meal coordination mode (shared meals, aggregate nutrition)
+- **ENHF-02**: Strength milestone badges (2x bodyweight deadlift, etc.)
+- **ENHF-03**: Progress photo side-by-side comparison slider
+- **ENHF-04**: Agentic RAG (AI decides when and how to search, iterative retrieval)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Video form analysis | Requires separate computer vision stack (MediaPipe/ARKit); accuracy poor for complex lifts; wrong-side complexity for backend-first product |
+| Wearable/fitness tracker integration | API dependency hell (each platform has different OAuth, webhooks, permissions); blocks MVP |
+| Payment processing / subscriptions | Unnecessary for personal-use-first product; PCI compliance adds 2-3 weeks |
+| Social features (leaderboards, sharing) | Shifts focus from coaching to social platform; moderation burden; dilutes core value |
+| Native iOS/Android apps | PWA via Telegram Mini App covers 95% of mobile UX; native adds 3-6 months |
+| Full meal planning with shopping lists | Enormous scope (recipe scaling, store inventory, weekly variety); produces second product inside first |
+| Gamification with punishing streak resets | Causes guilt and churn; "accomplishments" based on PRs preferred |
+| Real-time WebSockets for everything | Most workout events don't need server round-trips; optimistic UI sufficient |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| FOUN-01 | Phase 1 | Pending |
+| FOUN-02 | Phase 1 | Pending |
+| FOUN-03 | Phase 1 | Pending |
+| FOUN-04 | Phase 1 | Pending |
+| EXDB-01 | Phase 1 | Pending |
+| EXDB-02 | Phase 1 | Pending |
+| EXDB-03 | Phase 1 | Pending |
+| EXDB-04 | Phase 1 | Pending |
+| ONBR-01 | Phase 2 | Pending |
+| ONBR-02 | Phase 2 | Pending |
+| ONBR-03 | Phase 2 | Pending |
+| TGBT-01 | Phase 2 | Pending |
+| TGBT-02 | Phase 2 | Pending |
+| TGBT-03 | Phase 2 | Pending |
+| WKPR-01 | Phase 2 | Pending |
+| WKPR-02 | Phase 2 | Pending |
+| WKPR-03 | Phase 2 | Pending |
+| WKPR-04 | Phase 2 | Pending |
+| WKCO-01 | Phase 3 | Pending |
+| WKCO-02 | Phase 3 | Pending |
+| WKCO-03 | Phase 3 | Pending |
+| WKCO-04 | Phase 3 | Pending |
+| WKCO-05 | Phase 3 | Pending |
+| WKCO-06 | Phase 3 | Pending |
+| WKCO-07 | Phase 3 | Pending |
+| TGMA-01 | Phase 3 | Pending |
+| TGMA-02 | Phase 3 | Pending |
+| TGMA-03 | Phase 3 | Pending |
+| TGMA-04 | Phase 3 | Pending |
+| TGMA-05 | Phase 3 | Pending |
+| NUTR-01 | Phase 4 | Pending |
+| NUTR-02 | Phase 4 | Pending |
+| NUTR-03 | Phase 4 | Pending |
+| NUTR-04 | Phase 4 | Pending |
+| RCPE-01 | Phase 4 | Pending |
+| RCPE-02 | Phase 4 | Pending |
+| RCPE-03 | Phase 4 | Pending |
+| TGMA-06 | Phase 4 | Pending |
+| TGMA-07 | Phase 4 | Pending |
+| TGMA-08 | Phase 4 | Pending |
+| PROG-01 | Phase 5 | Pending |
+| PROG-02 | Phase 5 | Pending |
+| PROG-03 | Phase 5 | Pending |
+| PROG-04 | Phase 5 | Pending |
+| PROG-05 | Phase 5 | Pending |
+| AINT-01 | Phase 5 | Pending |
+| AINT-02 | Phase 5 | Pending |
+| AINT-03 | Phase 5 | Pending |
+| TGMA-09 | Phase 5 | Pending |
+| TGMA-10 | Phase 5 | Pending |
+| AUTO-01 | Phase 5 | Pending |
+| AUTO-02 | Phase 5 | Pending |
+| AUTO-03 | Phase 5 | Pending |
+| AUTO-04 | Phase 2 | Pending |
+| AUTO-05 | Phase 2 | Pending |
+| ERRH-01 | Phase 2 | Pending |
+| ERRH-02 | Phase 2 | Pending |
+| ERRH-03 | Phase 2 | Pending |
+
+**Coverage:**
+- v1 requirements: 52 total
+- Mapped to phases: 52
+- Unmapped: 0
+
+---
+*Requirements defined: 2026-03-20*
+*Last updated: 2026-03-20 after initial definition*

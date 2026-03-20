@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-03-20T23:15:56.116Z"
+stopped_at: Completed 01-06-PLAN.md
+last_updated: "2026-03-20T23:23:05.292Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -55,6 +55,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P02 | 5 | 2 tasks | 3 files |
 | Phase 01-foundation P05 | 15 | 2 tasks | 3 files |
 | Phase 01-foundation P04 | 45 | 2 tasks | 5 files |
+| Phase 01-foundation P06 | 3 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,8 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: Generator script approach for exercises.json — 50 hand-crafted + 2937 programmatic entries, avoids output token limits
 - [Phase 01-foundation]: hybrid_exercise_search uses OR logic for NULL-embedding fallback so text search works before n8n plan 06 populates embeddings
 - [Phase 01-foundation]: HNSW index m=16 ef_construction=64 placed after all INSERTs in 004_seed_exercises.sql for optimal index quality
+- [Phase 01-foundation]: n8n batch embedding loop uses noOp nodes as done-branch connectors to avoid splitInBatches count interference with IF node output indexing
+- [Phase 01-foundation]: deploy-phase-1.sh uses --no-verify-jwt on supabase functions deploy validate-telegram so the function handles its own HMAC auth without Supabase pre-check
 
 ### Pending Todos
 
@@ -94,6 +97,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T23:15:56.113Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-03-20T23:23:05.288Z
+Stopped at: Completed 01-06-PLAN.md
 Resume file: None

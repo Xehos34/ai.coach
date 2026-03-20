@@ -158,6 +158,11 @@ Deferred to future release. Tracked but not in current roadmap.
 | WKPR-02 | Phase 2 | Pending |
 | WKPR-03 | Phase 2 | Pending |
 | WKPR-04 | Phase 2 | Pending |
+| AUTO-04 | Phase 2 | Pending |
+| AUTO-05 | Phase 2 | Pending |
+| ERRH-01 | Phase 2 | Pending |
+| ERRH-02 | Phase 2 | Pending |
+| ERRH-03 | Phase 2 | Pending |
 | WKCO-01 | Phase 3 | Pending |
 | WKCO-02 | Phase 3 | Pending |
 | WKCO-03 | Phase 3 | Pending |
@@ -177,27 +182,22 @@ Deferred to future release. Tracked but not in current roadmap.
 | RCPE-01 | Phase 4 | Pending |
 | RCPE-02 | Phase 4 | Pending |
 | RCPE-03 | Phase 4 | Pending |
+| PROG-01 | Phase 4 | Pending |
+| PROG-02 | Phase 4 | Pending |
+| PROG-03 | Phase 4 | Pending |
+| PROG-04 | Phase 4 | Pending |
+| PROG-05 | Phase 4 | Pending |
+| AINT-01 | Phase 4 | Pending |
+| AINT-02 | Phase 4 | Pending |
+| AINT-03 | Phase 4 | Pending |
 | TGMA-06 | Phase 4 | Pending |
 | TGMA-07 | Phase 4 | Pending |
 | TGMA-08 | Phase 4 | Pending |
-| PROG-01 | Phase 5 | Pending |
-| PROG-02 | Phase 5 | Pending |
-| PROG-03 | Phase 5 | Pending |
-| PROG-04 | Phase 5 | Pending |
-| PROG-05 | Phase 5 | Pending |
-| AINT-01 | Phase 5 | Pending |
-| AINT-02 | Phase 5 | Pending |
-| AINT-03 | Phase 5 | Pending |
-| TGMA-09 | Phase 5 | Pending |
-| TGMA-10 | Phase 5 | Pending |
-| AUTO-01 | Phase 5 | Pending |
-| AUTO-02 | Phase 5 | Pending |
-| AUTO-03 | Phase 5 | Pending |
-| AUTO-04 | Phase 2 | Pending |
-| AUTO-05 | Phase 2 | Pending |
-| ERRH-01 | Phase 2 | Pending |
-| ERRH-02 | Phase 2 | Pending |
-| ERRH-03 | Phase 2 | Pending |
+| TGMA-09 | Phase 4 | Pending |
+| TGMA-10 | Phase 4 | Pending |
+| AUTO-01 | Phase 4 | Pending |
+| AUTO-02 | Phase 4 | Pending |
+| AUTO-03 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 52 total
@@ -206,4 +206,4 @@ Deferred to future release. Tracked but not in current roadmap.
 
 ---
 *Requirements defined: 2026-03-20*
-*Last updated: 2026-03-20 after initial definition*
+*Last updated: 2026-03-20 — consolidated from 5 phases to 4 phases (coarse granularity)*

@@ -1,0 +1,539 @@
+{
+  "name": "FitCoach AI - Batch Embeddings",
+  "notes": "SETUP REQUIRED before running:\n1. Add 'Supabase' credential (name: 'Supabase Account') — enter your Supabase project URL and service_role key.\n2. Add 'Header Auth' credential (name: 'OpenRouter API Key') — header name: Authorization, value: Bearer <your OPENROUTER_API_KEY>.\n3. Trigger manually from the n8n UI. Runtime: ~5-10 min for 2,500 exercises + 53 KB articles.\n4. Expected cost: ~$0.05 total for text-embedding-3-small.",
+  "nodes": [
+    {
+      "id": "node-manual-trigger",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "parameters": {}
+    },
+    {
+      "id": "node-get-exercises",
+      "name": "Get Exercises Without Embeddings",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "exercises",
+        "returnAll": false,
+        "limit": 100,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "embedding",
+              "condition": "is",
+              "keyValue": "null"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase Account"
+        }
+      }
+    },
+    {
+      "id": "node-any-exercises",
+      "name": "Any Exercises?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-exercises-count",
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-build-exercise-batch",
+      "name": "Build Exercise Embedding Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 200],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst ids = items.map(i => i.json.id);\nconst inputs = items.map(i => {\n  const parts = [];\n  if (i.json.name) parts.push(i.json.name);\n  if (i.json.description) parts.push(i.json.description);\n  if (i.json.muscle_group_primary) parts.push(i.json.muscle_group_primary);\n  if (Array.isArray(i.json.muscle_groups_secondary)) parts.push(i.json.muscle_groups_secondary.join(' '));\n  if (Array.isArray(i.json.form_cues)) parts.push(i.json.form_cues.join('. '));\n  return parts.join(' | ');\n});\nreturn [{ json: { ids, input: inputs, model: 'openai/text-embedding-3-small', table: 'exercises' } }];"
+      }
+    },
+    {
+      "id": "node-call-openrouter-exercises",
+      "name": "Call OpenRouter Embeddings (Exercises)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($json.input) }}\n}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "OpenRouter API Key"
+        }
+      }
+    },
+    {
+      "id": "node-map-exercise-embeddings",
+      "name": "Map Exercise Embeddings to IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 200],
+      "parameters": {
+        "jsCode": "const ids = $('Build Exercise Embedding Batch').first().json.ids;\nconst embeddings = $input.first().json.data;\nif (!embeddings || !Array.isArray(embeddings)) {\n  throw new Error('OpenRouter response missing data array: ' + JSON.stringify($input.first().json));\n}\nreturn embeddings.map((emb, i) => ({\n  json: {\n    id: ids[i],\n    embedding: '[' + emb.embedding.join(',') + ']'\n  }\n}));"
+      }
+    },
+    {
+      "id": "node-update-exercises",
+      "name": "Update Exercise Embeddings",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1560, 200],
+      "parameters": {
+        "operation": "update",
+        "tableId": "exercises",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "embedding",
+              "fieldValue": "={{ $json.embedding }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase Account"
+        }
+      }
+    },
+    {
+      "id": "node-loop-exercises",
+      "name": "Loop Back to Exercises",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1780, 200],
+      "parameters": {}
+    },
+    {
+      "id": "node-exercises-done",
+      "name": "Exercises Done - Start KB",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [900, 400],
+      "parameters": {}
+    },
+    {
+      "id": "node-get-kb",
+      "name": "Get KB Without Embeddings",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 400],
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "knowledge_base",
+        "returnAll": false,
+        "limit": 100,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "embedding",
+              "condition": "is",
+              "keyValue": "null"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase Account"
+        }
+      }
+    },
+    {
+      "id": "node-any-kb",
+      "name": "Any KB Rows?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1340, 400],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-kb-count",
+              "leftValue": "={{ $input.all().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-build-kb-batch",
+      "name": "Build KB Embedding Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 320],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst ids = items.map(i => i.json.id);\nconst inputs = items.map(i => {\n  const parts = [];\n  if (i.json.title) parts.push(i.json.title);\n  if (i.json.content) parts.push(i.json.content.substring(0, 2000));\n  if (i.json.category) parts.push(i.json.category);\n  if (i.json.subcategory) parts.push(i.json.subcategory);\n  return parts.join(' | ');\n});\nreturn [{ json: { ids, input: inputs, model: 'openai/text-embedding-3-small', table: 'knowledge_base' } }];"
+      }
+    },
+    {
+      "id": "node-call-openrouter-kb",
+      "name": "Call OpenRouter Embeddings (KB)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 320],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/text-embedding-3-small\",\n  \"input\": {{ JSON.stringify($json.input) }}\n}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "OpenRouter API Key"
+        }
+      }
+    },
+    {
+      "id": "node-map-kb-embeddings",
+      "name": "Map KB Embeddings to IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 320],
+      "parameters": {
+        "jsCode": "const ids = $('Build KB Embedding Batch').first().json.ids;\nconst embeddings = $input.first().json.data;\nif (!embeddings || !Array.isArray(embeddings)) {\n  throw new Error('OpenRouter response missing data array: ' + JSON.stringify($input.first().json));\n}\nreturn embeddings.map((emb, i) => ({\n  json: {\n    id: ids[i],\n    embedding: '[' + emb.embedding.join(',') + ']'\n  }\n}));"
+      }
+    },
+    {
+      "id": "node-update-kb",
+      "name": "Update KB Embeddings",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2220, 320],
+      "parameters": {
+        "operation": "update",
+        "tableId": "knowledge_base",
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "embedding",
+              "fieldValue": "={{ $json.embedding }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase Account"
+        }
+      }
+    },
+    {
+      "id": "node-loop-kb",
+      "name": "Loop Back to KB",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2440, 320],
+      "parameters": {}
+    },
+    {
+      "id": "node-all-done",
+      "name": "All Embeddings Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1560, 480],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get Exercises Without Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Exercises Without Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Any Exercises?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Exercises?": {
+      "main": [
+        [
+          {
+            "node": "Build Exercise Embedding Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Exercises Done - Start KB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Exercise Embedding Batch": {
+      "main": [
+        [
+          {
+            "node": "Call OpenRouter Embeddings (Exercises)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call OpenRouter Embeddings (Exercises)": {
+      "main": [
+        [
+          {
+            "node": "Map Exercise Embeddings to IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map Exercise Embeddings to IDs": {
+      "main": [
+        [
+          {
+            "node": "Update Exercise Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Exercise Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Loop Back to Exercises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Back to Exercises": {
+      "main": [
+        [
+          {
+            "node": "Get Exercises Without Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exercises Done - Start KB": {
+      "main": [
+        [
+          {
+            "node": "Get KB Without Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get KB Without Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Any KB Rows?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any KB Rows?": {
+      "main": [
+        [
+          {
+            "node": "Build KB Embedding Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "All Embeddings Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build KB Embedding Batch": {
+      "main": [
+        [
+          {
+            "node": "Call OpenRouter Embeddings (KB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call OpenRouter Embeddings (KB)": {
+      "main": [
+        [
+          {
+            "node": "Map KB Embeddings to IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Map KB Embeddings to IDs": {
+      "main": [
+        [
+          {
+            "node": "Update KB Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update KB Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Loop Back to KB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Back to KB": {
+      "main": [
+        [
+          {
+            "node": "Get KB Without Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-21T00:00:00.000Z",
+  "versionId": "1"
+}

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 01-05-PLAN.md
-last_updated: "2026-03-20T22:15:01.003Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-03-20T23:15:56.116Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -54,6 +54,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P01 | 3 | 2 tasks | 6 files |
 | Phase 01 P02 | 5 | 2 tasks | 3 files |
 | Phase 01-foundation P05 | 15 | 2 tasks | 3 files |
+| Phase 01-foundation P04 | 45 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Recent decisions affecting current work:
 - [Phase 01]: workout_exercises RLS uses EXISTS subquery on workout_sessions — requires idx_sessions_user_date for performance
 - [Phase 01]: users table includes link_token/link_token_expires_at for future web-to-Telegram OTP linking (v2 feature, schema support now)
 - [Phase 01-foundation]: 53 articles authored inline with real academic citations — HNSW idx_kb_embedding_hnsw placed after all INSERTs in 005; ON CONFLICT DO NOTHING for idempotent runs; embedding column NULL awaiting n8n plan 06
+- [Phase 01-foundation]: Generator script approach for exercises.json — 50 hand-crafted + 2937 programmatic entries, avoids output token limits
+- [Phase 01-foundation]: hybrid_exercise_search uses OR logic for NULL-embedding fallback so text search works before n8n plan 06 populates embeddings
+- [Phase 01-foundation]: HNSW index m=16 ef_construction=64 placed after all INSERTs in 004_seed_exercises.sql for optimal index quality
 
 ### Pending Todos
 
@@ -90,6 +94,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T22:15:01.000Z
-Stopped at: Completed 01-05-PLAN.md
+Last session: 2026-03-20T23:15:56.113Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None

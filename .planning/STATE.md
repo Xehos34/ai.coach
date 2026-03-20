@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-03-20T22:00:12.815Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-03-20T22:15:01.003Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -53,6 +53,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P03 | 3 | 2 tasks | 3 files |
 | Phase 01-foundation P01 | 3 | 2 tasks | 6 files |
 | Phase 01 P02 | 5 | 2 tasks | 3 files |
+| Phase 01-foundation P05 | 15 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,7 @@ Recent decisions affecting current work:
 - [Phase 01]: No HNSW/IVFFlat index in 001 — embedding columns exist as vector(1536) NULL, HNSW index created in 004 after data load
 - [Phase 01]: workout_exercises RLS uses EXISTS subquery on workout_sessions — requires idx_sessions_user_date for performance
 - [Phase 01]: users table includes link_token/link_token_expires_at for future web-to-Telegram OTP linking (v2 feature, schema support now)
+- [Phase 01-foundation]: 53 articles authored inline with real academic citations — HNSW idx_kb_embedding_hnsw placed after all INSERTs in 005; ON CONFLICT DO NOTHING for idempotent runs; embedding column NULL awaiting n8n plan 06
 
 ### Pending Todos
 
@@ -88,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T22:00:12.812Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-03-20T22:15:01.000Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None

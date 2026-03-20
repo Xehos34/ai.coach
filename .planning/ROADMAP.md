@@ -29,7 +29,15 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Telegram initData sent to the telegram-auth Edge Function returns a valid Supabase JWT; tampered or expired initData is rejected
   4. Supabase Auth is configured for web app email/password login and user_telegram_accounts links Telegram identity to Supabase user
   5. Hybrid search query over the exercise database returns semantically relevant results with exact name matches ranked correctly (RRF fusion working)
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Test scaffold (6 validation bash scripts for all phase requirements)
+- [ ] 01-02-PLAN.md — Schema + RLS migrations (001_initial_schema.sql, 002_rls_policies.sql)
+- [ ] 01-03-PLAN.md — Telegram auth Edge Function (validate-telegram + Deno tests)
+- [ ] 01-04-PLAN.md — Exercise seed + database functions (exercises.json, 003_functions.sql, 004_seed_exercises.sql)
+- [ ] 01-05-PLAN.md — Knowledge base seed (knowledge_base.json, 005_seed_knowledge_base.sql)
+- [ ] 01-06-PLAN.md — Deployment + n8n embedding workflow + HNSW verification
 
 ### Phase 2: Bot + Program Generation
 **Goal**: A new user can open the bot, complete onboarding, and receive a personalized multi-week workout program — the core product promise is delivered end-to-end
@@ -74,7 +82,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/TBD | Not started | - |
+| 1. Foundation | 0/6 | Not started | - |
 | 2. Bot + Program Generation | 0/TBD | Not started | - |
 | 3. Mini App + Workout Loop | 0/TBD | Not started | - |
 | 4. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 01-foundation-03-PLAN.md
-last_updated: "2026-03-20T21:57:36.242Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-03-20T22:00:12.815Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -52,6 +52,7 @@ Progress: [░░░░░░░░░░] 0%
 *Updated after each plan completion*
 | Phase 01-foundation P03 | 3 | 2 tasks | 3 files |
 | Phase 01-foundation P01 | 3 | 2 tasks | 6 files |
+| Phase 01 P02 | 5 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,9 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: Deterministic-password JWT issuance for Telegram Mini App auth — signInWithPassword returns real access_token + refresh_token unlike one-time magiclinks
 - [Phase 01-foundation]: getUserByEmail (not listUsers) for user existence check in validate-telegram Edge Function
 - [Phase 01-foundation]: Upsert public.users with explicit id: userId and onConflict: id to prevent PK NOT NULL violation on first auth
+- [Phase 01]: No HNSW/IVFFlat index in 001 — embedding columns exist as vector(1536) NULL, HNSW index created in 004 after data load
+- [Phase 01]: workout_exercises RLS uses EXISTS subquery on workout_sessions — requires idx_sessions_user_date for performance
+- [Phase 01]: users table includes link_token/link_token_expires_at for future web-to-Telegram OTP linking (v2 feature, schema support now)
 
 ### Pending Todos
 
@@ -84,6 +88,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T21:57:36.238Z
-Stopped at: Completed 01-foundation-03-PLAN.md
+Last session: 2026-03-20T22:00:12.812Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None

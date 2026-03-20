@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-03-20T21:02:34.134Z"
+stopped_at: Completed 01-foundation-03-PLAN.md
+last_updated: "2026-03-20T21:57:36.242Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 6
+  completed_plans: 2
   percent: 0
 ---
 
@@ -50,6 +50,8 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+| Phase 01-foundation P03 | 3 | 2 tasks | 3 files |
+| Phase 01-foundation P01 | 3 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -63,6 +65,12 @@ Recent decisions affecting current work:
 - Phase 1: Two-client Supabase pattern required from day one (service_role server-side only)
 - Phase 2: grammY 1.41.1 (not Telegraf) for Telegram bot framework
 - Phase 3: React 18 + Vite 5.x for Mini App (do not upgrade to React 19 — TMA SDK compatibility unverified)
+- [Phase 01-foundation]: test-rls.sh validates all 16 tables and RLS-enabled count (not just spot-check) for complete enforcement confidence
+- [Phase 01-foundation]: test-hybrid-search.sh uses match_threshold=0.0 to bypass similarity filter — smoke-tests function existence, not scoring quality
+- [Phase 01-foundation]: test-hnsw-index.sh uses array_fill(0.0, ARRAY[1536])::vector as probe vector — structural EXPLAIN ANALYZE check requiring no embedding service
+- [Phase 01-foundation]: Deterministic-password JWT issuance for Telegram Mini App auth — signInWithPassword returns real access_token + refresh_token unlike one-time magiclinks
+- [Phase 01-foundation]: getUserByEmail (not listUsers) for user existence check in validate-telegram Edge Function
+- [Phase 01-foundation]: Upsert public.users with explicit id: userId and onConflict: id to prevent PK NOT NULL violation on first auth
 
 ### Pending Todos
 
@@ -76,6 +84,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-20T21:02:34.131Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-foundation/01-CONTEXT.md
+Last session: 2026-03-20T21:57:36.238Z
+Stopped at: Completed 01-foundation-03-PLAN.md
+Resume file: None

@@ -9,17 +9,17 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Foundation
 
-- [ ] **FOUN-01**: Supabase database schema deployed with all tables, extensions (pgvector, pg_trgm, unaccent), and indexes
-- [ ] **FOUN-02**: Row Level Security policies enforced on every user-data table with two-client Supabase pattern (anon key client-side, service_role server-side only)
-- [ ] **FOUN-03**: Telegram initData HMAC-SHA256 validation via Edge Function issuing custom Supabase JWT
-- [ ] **FOUN-04**: Supabase Auth configured for web app (email/password) with account linking to Telegram identity
+- [x] **FOUN-01**: Supabase database schema deployed with all tables, extensions (pgvector, pg_trgm, unaccent), and indexes
+- [x] **FOUN-02**: Row Level Security policies enforced on every user-data table with two-client Supabase pattern (anon key client-side, service_role server-side only)
+- [x] **FOUN-03**: Telegram initData HMAC-SHA256 validation via Edge Function issuing custom Supabase JWT
+- [x] **FOUN-04**: Supabase Auth configured for web app (email/password) with account linking to Telegram identity
 
 ### Exercise Database
 
-- [ ] **EXDB-01**: 2,500+ exercises seeded with full metadata (muscle groups, equipment, form cues, video URLs, difficulty)
-- [ ] **EXDB-02**: Embeddings generated for all exercises using text-embedding-3-small (1536 dimensions) with HNSW index
-- [ ] **EXDB-03**: Hybrid search function combining pgvector similarity + full-text tsvector search with RRF scoring
-- [ ] **EXDB-04**: Knowledge base seeded with training science content (exercise science, programming, nutrition, recovery, injury) with embeddings
+- [x] **EXDB-01**: 2,500+ exercises seeded with full metadata (muscle groups, equipment, form cues, video URLs, difficulty)
+- [x] **EXDB-02**: Embeddings generated for all exercises using text-embedding-3-small (1536 dimensions) with HNSW index
+- [x] **EXDB-03**: Hybrid search function combining pgvector similarity + full-text tsvector search with RRF scoring
+- [x] **EXDB-04**: Knowledge base seeded with training science content (exercise science, programming, nutrition, recovery, injury) with embeddings
 
 ### Onboarding
 
@@ -140,14 +140,14 @@ Deferred to future release. Tracked but not in current roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FOUN-01 | Phase 1 | Pending |
-| FOUN-02 | Phase 1 | Pending |
-| FOUN-03 | Phase 1 | Pending |
-| FOUN-04 | Phase 1 | Pending |
-| EXDB-01 | Phase 1 | Pending |
-| EXDB-02 | Phase 1 | Pending |
-| EXDB-03 | Phase 1 | Pending |
-| EXDB-04 | Phase 1 | Pending |
+| FOUN-01 | Phase 1 | Complete |
+| FOUN-02 | Phase 1 | Complete |
+| FOUN-03 | Phase 1 | Complete |
+| FOUN-04 | Phase 1 | Complete |
+| EXDB-01 | Phase 1 | Complete |
+| EXDB-02 | Phase 1 | Complete |
+| EXDB-03 | Phase 1 | Complete |
+| EXDB-04 | Phase 1 | Complete |
 | ONBR-01 | Phase 2 | Pending |
 | ONBR-02 | Phase 2 | Pending |
 | ONBR-03 | Phase 2 | Pending |

@@ -36,7 +36,7 @@ BEGIN
     SELECT e.id, e.name, e.muscle_group_primary, e.equipment_required,
            e.difficulty, e.video_url,
            (
-               vector_weight * (1 - (e.embedding <=> query_embedding)) +
+               vector_weight * COALESCE(1 - (e.embedding <=> query_embedding), 0) +
                text_weight * COALESCE(ts_rank_cd(e.search_text, websearch_to_tsquery('english', query_text)), 0)
            ) AS similarity
     FROM public.exercises e
@@ -76,7 +76,7 @@ BEGIN
     RETURN QUERY
     SELECT kb.id, kb.title, kb.content, kb.category, kb.source,
            (
-               vector_weight * (1 - (kb.embedding <=> query_embedding)) +
+               vector_weight * COALESCE(1 - (kb.embedding <=> query_embedding), 0) +
                text_weight * COALESCE(ts_rank_cd(kb.search_text, websearch_to_tsquery('english', query_text)), 0)
            ) AS similarity
     FROM public.knowledge_base kb
@@ -107,22 +107,30 @@ $$;
 -- Aggregate macros from meals_log for a given user on a given date.
 -- Returns zeros (not NULLs) for days with no logged meals.
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION get_daily_nutrition(p_user_id UUID, p_date DATE)
-RETURNS TABLE (
-    total_calories FLOAT,
-    total_protein FLOAT,
-    total_carbs FLOAT,
-    total_fat FLOAT,
-    total_fiber FLOAT
+CREATE OR REPLACE FUNCTION get_daily_nutrition(
+    p_user_id UUID,
+    p_date DATE DEFAULT CURRENT_DATE
 )
-LANGUAGE sql STABLE AS $$
+RETURNS TABLE (
+    total_calories INTEGER,
+    total_protein DECIMAL,
+    total_fat DECIMAL,
+    total_carbs DECIMAL,
+    total_fiber DECIMAL,
+    meal_count INTEGER
+)
+LANGUAGE plpgsql AS $$
+BEGIN
+    RETURN QUERY
     SELECT
-        COALESCE(SUM(ml.calories), 0) AS total_calories,
-        COALESCE(SUM(ml.protein_g), 0) AS total_protein,
-        COALESCE(SUM(ml.carbs_g), 0) AS total_carbs,
-        COALESCE(SUM(ml.fat_g), 0) AS total_fat,
-        COALESCE(SUM(ml.fiber_g), 0) AS total_fiber
+        COALESCE(SUM(ml.calories), 0)::INTEGER,
+        COALESCE(SUM(ml.protein_g), 0),
+        COALESCE(SUM(ml.fat_g), 0),
+        COALESCE(SUM(ml.carbs_g), 0),
+        COALESCE(SUM(ml.fiber_g), 0),
+        COUNT(*)::INTEGER
     FROM public.meals_log ml
     WHERE ml.user_id = p_user_id
-      AND ml.logged_at::DATE = p_date;
+      AND ml.meal_date = p_date;
+END;
 $$;

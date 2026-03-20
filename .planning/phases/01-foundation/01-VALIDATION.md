@@ -38,16 +38,30 @@ created: 2026-03-20
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 01-01-01 | 01 | 1 | FOUN-01 | integration | `supabase test db --linked` | ❌ W0 | ⬜ pending |
-| 01-01-02 | 01 | 1 | FOUN-02 | integration | `bash scripts/test-rls.sh` | ❌ W0 | ⬜ pending |
-| 01-02-01 | 02 | 1 | FOUN-03 | integration | `deno test supabase/functions/validate-telegram/test.ts` | ❌ W0 | ⬜ pending |
-| 01-02-02 | 02 | 1 | FOUN-04 | manual | Supabase dashboard check | N/A | ⬜ pending |
-| 01-03-01 | 03 | 2 | EXDB-01 | integration | `bash scripts/test-exercise-seed.sh` | ❌ W0 | ⬜ pending |
-| 01-03-02 | 03 | 2 | EXDB-02 | integration | `bash scripts/test-hnsw-index.sh` | ❌ W0 | ⬜ pending |
-| 01-04-01 | 04 | 2 | EXDB-03 | integration | `bash scripts/test-hybrid-search.sh` | ❌ W0 | ⬜ pending |
-| 01-04-02 | 04 | 2 | EXDB-04 | integration | `bash scripts/test-kb-search.sh` | ❌ W0 | ⬜ pending |
+| 01-01-01 | 01 | 0 | FOUN-01 | integration | `bash scripts/test-rls.sh` | ❌ W0 | ⬜ pending |
+| 01-01-02 | 01 | 0 | FOUN-02 | integration | `bash scripts/test-rls.sh` | ❌ W0 | ⬜ pending |
+| 01-02-01 | 02 | 1 | FOUN-01 | integration | `supabase test db --linked` | ❌ W0 | ⬜ pending |
+| 01-02-02 | 02 | 1 | FOUN-02 | integration | `bash scripts/test-rls.sh` | ❌ W0 | ⬜ pending |
+| 01-03-01 | 03 | 1 | FOUN-03 | integration | `deno test supabase/functions/validate-telegram/test.ts` | ❌ W0 | ⬜ pending |
+| 01-03-02 | 03 | 1 | FOUN-04 | manual | Supabase dashboard check | N/A | ⬜ pending |
+| 01-04-01 | 04 | 2 | EXDB-01 | integration | `bash scripts/test-exercise-seed.sh` | ❌ W0 | ⬜ pending |
+| 01-04-02 | 04 | 2 | EXDB-03 | integration | `bash scripts/test-hnsw-index.sh` | ❌ W0 | ⬜ pending |
+| 01-05-01 | 05 | 2 | EXDB-04 | integration | `bash scripts/test-hybrid-search.sh` | ❌ W0 | ⬜ pending |
+| 01-05-02 | 05 | 2 | EXDB-04 | integration | `bash scripts/test-kb-search.sh` | ❌ W0 | ⬜ pending |
+| 01-06-01 | 06 | 3 | EXDB-02 | integration | `bash scripts/test-hnsw-index.sh` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+---
+
+## Wave Structure
+
+| Wave | Plans | Description |
+|------|-------|-------------|
+| 0 | 01 | Test scaffold (bash validation scripts) |
+| 1 | 02, 03 | Schema + RLS migrations; Telegram auth Edge Function (parallel) |
+| 2 | 04, 05 | Exercise seed + DB functions; Knowledge base seed (parallel) |
+| 3 | 06 | Deployment + n8n embedding workflow + HNSW verification |
 
 ---
 

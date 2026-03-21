@@ -46,9 +46,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Telegram Bot
 
-- [ ] **TGBT-01**: Single webhook router with intent classification routing messages to appropriate workflows
-- [ ] **TGBT-02**: Bot responds to all defined commands (/start, /workout, /log, /weight, /progress, /program, /nutrition, /exercises, /recipes, /settings, /help)
-- [ ] **TGBT-03**: Three-tier AI model routing via OpenRouter (HARD/MEDIUM/EASY) with TRIVIAL tier for non-AI operations
+- [x] **TGBT-01**: Single webhook router with intent classification routing messages to appropriate workflows
+- [x] **TGBT-02**: Bot responds to all defined commands (/start, /workout, /log, /weight, /progress, /program, /nutrition, /exercises, /recipes, /settings, /help)
+- [x] **TGBT-03**: Three-tier AI model routing via OpenRouter (HARD/MEDIUM/EASY) with TRIVIAL tier for non-AI operations
 
 ### Telegram Mini App
 
@@ -151,9 +151,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | ONBR-01 | Phase 2 | Pending |
 | ONBR-02 | Phase 2 | Pending |
 | ONBR-03 | Phase 2 | Pending |
-| TGBT-01 | Phase 2 | Pending |
-| TGBT-02 | Phase 2 | Pending |
-| TGBT-03 | Phase 2 | Pending |
+| TGBT-01 | Phase 2 | Complete |
+| TGBT-02 | Phase 2 | Complete |
+| TGBT-03 | Phase 2 | Complete |
 | WKPR-01 | Phase 2 | Pending |
 | WKPR-02 | Phase 2 | Pending |
 | WKPR-03 | Phase 2 | Pending |

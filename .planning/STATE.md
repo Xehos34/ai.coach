@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-03-21T15:50:55.496Z"
+stopped_at: Completed 02-bot-program-generation 02-02-PLAN.md
+last_updated: "2026-03-21T16:49:17.320Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 11
+  completed_plans: 8
   percent: 0
 ---
 
@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P05 | 15 | 2 tasks | 3 files |
 | Phase 01-foundation P04 | 45 | 2 tasks | 5 files |
 | Phase 01-foundation P06 | 3 | 2 tasks | 2 files |
+| Phase 02-bot-program-generation P02 | 4 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,8 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: HNSW index m=16 ef_construction=64 placed after all INSERTs in 004_seed_exercises.sql for optimal index quality
 - [Phase 01-foundation]: n8n batch embedding loop uses noOp nodes as done-branch connectors to avoid splitInBatches count interference with IF node output indexing
 - [Phase 01-foundation]: deploy-phase-1.sh uses --no-verify-jwt on supabase functions deploy validate-telegram so the function handles its own HMAC auth without Supabase pre-check
+- [Phase 02-bot-program-generation]: Message Router uses placeholder NoOp nodes for Onboarding Agent and Program Generator — downstream plans wire these
+- [Phase 02-bot-program-generation]: C:/Program Files/Git/program command makes live Supabase query for active programs rather than static stub
 
 ### Pending Todos
 
@@ -97,6 +100,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-21T15:50:55.493Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-bot-program-generation/02-CONTEXT.md
+Last session: 2026-03-21T16:49:17.316Z
+Stopped at: Completed 02-bot-program-generation 02-02-PLAN.md
+Resume file: None

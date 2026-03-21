@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 02-bot-program-generation 02-01-PLAN.md
-last_updated: "2026-03-21T16:50:27.815Z"
+stopped_at: Completed 02-bot-program-generation 02-03-PLAN.md
+last_updated: "2026-03-21T17:00:32.244Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 11
-  completed_plans: 8
+  completed_plans: 9
   percent: 0
 ---
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P06 | 3 | 2 tasks | 2 files |
 | Phase 02-bot-program-generation P02 | 4 | 2 tasks | 2 files |
 | Phase 02-bot-program-generation P01 | 5 | 2 tasks | 6 files |
+| Phase 02-bot-program-generation P03 | 6 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -90,6 +91,8 @@ Recent decisions affecting current work:
 - [Phase 02-bot-program-generation]: C:/Program Files/Git/program command makes live Supabase query for active programs rather than static stub
 - [Phase 02-bot-program-generation]: Plan spec BMR/macro values contain arithmetic errors — formula is correct (1797.5 male, 626 carbs); tests verify formula output not spec typos
 - [Phase 02-bot-program-generation]: Error Trigger workflow active=false by default — user must activate after import and set as errorWorkflow in all other Phase 2 workflows
+- [Phase 02-bot-program-generation]: occupation_activity defaults to 'moderate' when lifestyle step is skipped — ensures TDEE calculation never crashes with undefined activity multiplier
+- [Phase 02-bot-program-generation]: executeWorkflow node uses waitForSubWorkflow: false — program generation is async; bot sends Generating message immediately without waiting for sub-workflow to complete
 
 ### Pending Todos
 
@@ -103,6 +106,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-21T16:50:27.812Z
-Stopped at: Completed 02-bot-program-generation 02-01-PLAN.md
+Last session: 2026-03-21T17:00:32.241Z
+Stopped at: Completed 02-bot-program-generation 02-03-PLAN.md
 Resume file: None

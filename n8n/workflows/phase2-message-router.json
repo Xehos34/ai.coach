@@ -1,0 +1,561 @@
+{
+  "name": "[Phase2-1] Message Router",
+  "notes": "SETUP REQUIRED before activating:\n1. Create n8n environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_EASY, TELEGRAM_BOT_TOKEN, ADMIN_TELEGRAM_CHAT_ID\n2. Wire 'Execute Command Handler' node to the [Phase2-4] Command Handler workflow ID after importing it.\n3. Wire '[TODO] Onboarding Agent' to the [Phase2-2] Onboarding Agent workflow ID after creating it in Plan 03.\n4. Wire '[TODO] Program Generator' to the [Phase2-3] Program Generator workflow ID after creating it in Plan 04.\n5. Set Telegram webhook URL to: https://n8n.erasmus.casa/webhook/{webhook-id}\n6. Activate this workflow LAST, after all sub-workflows are imported and wired.",
+  "nodes": [
+    {
+      "id": "node-telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "parameters": {
+        "updates": ["message", "callback_query"],
+        "additionalFields": {}
+      },
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Bot API"
+        }
+      },
+      "webhookId": "phase2-telegram-webhook"
+    },
+    {
+      "id": "node-extract-message",
+      "name": "Extract Message Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "parameters": {
+        "jsCode": "const update = $input.first().json;\nconst message = update.message || {};\nconst callbackQuery = update.callback_query || null;\nconst chatId = message.chat?.id || callbackQuery?.message?.chat?.id;\nconst telegramId = message.from?.id || callbackQuery?.from?.id;\nconst text = message.text || '';\nconst isCommand = text.startsWith('/');\nconst command = isCommand ? text.split(' ')[0].split('@')[0].toLowerCase() : null;\nconst callbackData = callbackQuery?.data || null;\nconst firstName = message.from?.first_name || callbackQuery?.from?.first_name || '';\nreturn [{ json: { chatId, telegramId, text, isCommand, command, callbackData, firstName, isCallback: !!callbackQuery, callbackQueryId: callbackQuery?.id } }];"
+      }
+    },
+    {
+      "id": "node-check-onboarding",
+      "name": "Check Onboarding State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}&select=id,onboarding_completed,onboarding_step",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-route-decision",
+      "name": "Route Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300],
+      "parameters": {
+        "jsCode": "const messageData = $('Extract Message Data').first().json;\nconst userData = $input.first().json;\nconst users = Array.isArray(userData) ? userData : [userData];\nconst user = users[0] || null;\nconst isNewUser = !user || !user.id;\nconst onboardingCompleted = user?.onboarding_completed === true;\nconst onboardingStep = user?.onboarding_step || 'welcome';\n\n// Priority 1: /start command always goes to onboarding\nif (messageData.command === '/start') {\n  return [{ json: { ...messageData, userId: user?.id, route: 'onboarding', onboardingStep, isNewUser } }];\n}\n\n// Priority 2: If onboarding not completed, route to onboarding regardless\nif (!onboardingCompleted) {\n  return [{ json: { ...messageData, userId: user?.id, route: 'onboarding', onboardingStep, isNewUser } }];\n}\n\n// Priority 3: Commands route to command handler\nif (messageData.isCommand) {\n  return [{ json: { ...messageData, userId: user?.id, route: 'command', onboardingStep } }];\n}\n\n// Priority 4: Callback queries route based on prefix\nif (messageData.isCallback && messageData.callbackData) {\n  const prefix = messageData.callbackData.split('_')[0];\n  const routeMap = { 'edit': 'onboarding', 'confirm': 'onboarding', 'showday': 'program', 'startprog': 'program', 'swap': 'program', 'regen': 'program' };\n  const cbRoute = routeMap[prefix] || 'intent_classify';\n  return [{ json: { ...messageData, userId: user?.id, route: cbRoute, onboardingStep } }];\n}\n\n// Priority 5: Free text -> needs intent classification\nreturn [{ json: { ...messageData, userId: user?.id, route: 'intent_classify', onboardingStep } }];"
+      }
+    },
+    {
+      "id": "node-route-switch",
+      "name": "Route Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1120, 300],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "rule-onboarding",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "onboarding",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "rule-command",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "command",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "rule-intent",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "intent_classify",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 2
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "rule-program",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "program",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 3
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-todo-onboarding",
+      "name": "[TODO] Onboarding Agent",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1340, 100],
+      "parameters": {}
+    },
+    {
+      "id": "node-execute-command-handler",
+      "name": "Execute Command Handler",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [1340, 300],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "[Phase2-4] Command Handler"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "node-classify-intent",
+      "name": "Classify Intent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 500],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $env.MODEL_EASY || 'openai/gpt-4.1-nano' }}\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a message classifier for a fitness coaching bot. Classify the user's message into exactly one intent.\\n\\nINTENTS:\\nonboarding - User is in onboarding flow OR asking to start/redo onboarding\\nstart_workout - User wants to begin today's workout session\\nlog_set - User is logging a set (e.g., \\\"80kg x 8 rpe 8\\\")\\nlog_meal - User is logging food intake\\nlog_weight - User is logging their weight\\nview_program - User wants to see their current program\\nview_progress - User wants progress summary\\nview_nutrition - User wants today's macro summary\\nask_question - User is asking a fitness/nutrition question\\nmodify_program - User wants to change their program\\nsubstitute_exercise - User wants to swap an exercise\\ngenerate_recipe - User wants a recipe\\ngeneral_chat - General conversation not fitting other categories\\nunknown - Cannot determine intent\\n\\nRespond with ONLY the intent string, no explanation.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.text }}\"\n    }\n  ],\n  \"max_tokens\": 20,\n  \"temperature\": 0\n}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 3,
+            "waitBetweenTries": 2000
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-todo-program",
+      "name": "[TODO] Program Generator",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1340, 700],
+      "parameters": {}
+    },
+    {
+      "id": "node-log-intent-cost",
+      "name": "Log Intent Cost",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 500],
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst messageData = $('Route Decision').first().json;\nconst intent = (response.choices?.[0]?.message?.content || 'unknown').trim().toLowerCase();\nconst usage = response.usage || {};\nconst model = response.model || 'openai/gpt-4.1-nano';\nconst COST_PER_1K = {\n  'openai/gpt-4.1-nano': { input: 0.0001, output: 0.0004 },\n  'openai/gpt-4.1-mini': { input: 0.0004, output: 0.0016 }\n};\nconst rates = COST_PER_1K[model] || COST_PER_1K['openai/gpt-4.1-nano'];\nconst cost = ((usage.prompt_tokens || 0) / 1000 * rates.input) + ((usage.completion_tokens || 0) / 1000 * rates.output);\nreturn [{ json: { ...messageData, intent, cost_usd: cost, model_used: model, tokens_input: usage.prompt_tokens || 0, tokens_output: usage.completion_tokens || 0 } }];"
+      }
+    },
+    {
+      "id": "node-save-intent-cost",
+      "name": "Save Intent Cost",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 500],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/conversation_history",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"role\": \"user\",\n  \"content\": \"{{ $json.text }}\",\n  \"model_used\": \"{{ $json.model_used }}\",\n  \"tokens_input\": {{ $json.tokens_input }},\n  \"tokens_output\": {{ $json.tokens_output }},\n  \"cost_usd\": {{ $json.cost_usd }},\n  \"intent\": \"{{ $json.intent }}\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-intent-route",
+      "name": "Intent Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [2000, 500],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "rule-intent-onboarding",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "onboarding",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "rule-intent-view-program",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "view_program",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-intent-execute-onboarding",
+      "name": "Execute Onboarding (Intent)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2220, 300],
+      "parameters": {}
+    },
+    {
+      "id": "node-intent-execute-command",
+      "name": "Execute Command Handler (Intent)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [2220, 500],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "[Phase2-4] Command Handler"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "node-send-coming-soon",
+      "name": "Send Coming Soon",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2220, 700],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"That feature is coming soon! For now, you can use /help to see what's available.\",\n  \"parse_mode\": \"HTML\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "Check Onboarding State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Onboarding State": {
+      "main": [
+        [
+          {
+            "node": "Route Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Decision": {
+      "main": [
+        [
+          {
+            "node": "Route Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Switch": {
+      "main": [
+        [
+          {
+            "node": "[TODO] Onboarding Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Command Handler",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Classify Intent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "[TODO] Program Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Intent": {
+      "main": [
+        [
+          {
+            "node": "Log Intent Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Intent Cost": {
+      "main": [
+        [
+          {
+            "node": "Save Intent Cost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Intent Cost": {
+      "main": [
+        [
+          {
+            "node": "Intent Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Route": {
+      "main": [
+        [
+          {
+            "node": "Execute Onboarding (Intent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute Command Handler (Intent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Coming Soon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "[Phase2-0] Error Trigger"
+  },
+  "staticData": null,
+  "tags": ["phase2", "bot", "router"],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-21T00:00:00.000Z",
+  "versionId": "1"
+}

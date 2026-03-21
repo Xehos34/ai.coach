@@ -1,6 +1,6 @@
 {
   "name": "[Phase2-1] Message Router",
-  "notes": "SETUP REQUIRED before activating:\n1. Create n8n environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_EASY, TELEGRAM_BOT_TOKEN, ADMIN_TELEGRAM_CHAT_ID\n2. Wire 'Execute Command Handler' node to the [Phase2-4] Command Handler workflow ID after importing it.\n3. Wire '[TODO] Onboarding Agent' to the [Phase2-2] Onboarding Agent workflow ID after creating it in Plan 03.\n4. Wire '[TODO] Program Generator' to the [Phase2-3] Program Generator workflow ID after creating it in Plan 04.\n5. Set Telegram webhook URL to: https://n8n.erasmus.casa/webhook/{webhook-id}\n6. Activate this workflow LAST, after all sub-workflows are imported and wired.",
+  "notes": "SETUP REQUIRED before activating:\n1. Create n8n environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_EASY, TELEGRAM_BOT_TOKEN, ADMIN_TELEGRAM_CHAT_ID\n2. Import all sub-workflows first: [Phase2-0] Error Trigger, [Phase2-2] Onboarding Agent, [Phase2-3] Program Generator, [Phase2-4] Command Handler.\n3. After importing sub-workflows, update the workflowId in Execute Onboarding Agent and Execute Program Generator nodes to match the imported workflow IDs.\n4. Set Telegram webhook URL to: https://n8n.erasmus.casa/webhook/{webhook-id}\n5. Activate this workflow LAST, after all sub-workflows are imported and wired.",
   "nodes": [
     {
       "id": "node-telegram-trigger",
@@ -175,12 +175,22 @@
       }
     },
     {
-      "id": "node-todo-onboarding",
-      "name": "[TODO] Onboarding Agent",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
+      "id": "node-execute-onboarding",
+      "name": "Execute Onboarding Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
       "position": [1340, 100],
-      "parameters": {}
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "[Phase2-2] Onboarding Agent"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
     },
     {
       "id": "node-execute-command-handler",
@@ -240,12 +250,22 @@
       }
     },
     {
-      "id": "node-todo-program",
-      "name": "[TODO] Program Generator",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
+      "id": "node-execute-program",
+      "name": "Execute Program Generator",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
       "position": [1340, 700],
-      "parameters": {}
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "[Phase2-3] Program Generator"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      }
     },
     {
       "id": "node-log-intent-cost",
@@ -357,10 +377,20 @@
     {
       "id": "node-intent-execute-onboarding",
       "name": "Execute Onboarding (Intent)",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
       "position": [2220, 300],
-      "parameters": {}
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "[Phase2-2] Onboarding Agent"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
     },
     {
       "id": "node-intent-execute-command",
@@ -460,7 +490,7 @@
       "main": [
         [
           {
-            "node": "[TODO] Onboarding Agent",
+            "node": "Execute Onboarding Agent",
             "type": "main",
             "index": 0
           }
@@ -481,7 +511,7 @@
         ],
         [
           {
-            "node": "[TODO] Program Generator",
+            "node": "Execute Program Generator",
             "type": "main",
             "index": 0
           }

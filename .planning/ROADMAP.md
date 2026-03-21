@@ -32,12 +32,12 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 6 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Test scaffold (6 validation bash scripts for all phase requirements)
-- [ ] 01-02-PLAN.md — Schema + RLS migrations (001_initial_schema.sql, 002_rls_policies.sql)
-- [ ] 01-03-PLAN.md — Telegram auth Edge Function (validate-telegram + Deno tests)
-- [ ] 01-04-PLAN.md — Exercise seed + database functions (exercises.json, 003_functions.sql, 004_seed_exercises.sql)
-- [ ] 01-05-PLAN.md — Knowledge base seed (knowledge_base.json, 005_seed_knowledge_base.sql)
-- [ ] 01-06-PLAN.md — Deployment + n8n embedding workflow + HNSW verification
+- [x] 01-01-PLAN.md — Test scaffold (6 validation bash scripts for all phase requirements)
+- [x] 01-02-PLAN.md — Schema + RLS migrations (001_initial_schema.sql, 002_rls_policies.sql)
+- [x] 01-03-PLAN.md — Telegram auth Edge Function (validate-telegram + Deno tests)
+- [x] 01-04-PLAN.md — Exercise seed + database functions (exercises.json, 003_functions.sql, 004_seed_exercises.sql)
+- [x] 01-05-PLAN.md — Knowledge base seed (knowledge_base.json, 005_seed_knowledge_base.sql)
+- [x] 01-06-PLAN.md — Deployment + n8n embedding workflow + HNSW verification
 
 ### Phase 2: Bot + Program Generation
 **Goal**: A new user can open the bot, complete onboarding, and receive a personalized multi-week workout program — the core product promise is delivered end-to-end
@@ -49,7 +49,14 @@ Plans:
   3. Generated programs respect the user's equipment, schedule, experience level, and injury limitations, with volume constrained within MEV-MRV bounds
   4. All bot commands (/start, /workout, /log, /weight, /progress, /program, /nutrition, /exercises, /recipes, /settings, /help) route correctly via the single webhook router
   5. AI API failures retry 3 times with exponential backoff, per-call costs are logged to conversation_history, and a user-facing error message is shown if all retries fail
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Test scaffold + Error Trigger workflow (unit tests for TDEE/validation/volume + n8n error catcher)
+- [ ] 02-02-PLAN.md — Message Router + Command Handler (Telegram webhook, intent classification, all 11 commands)
+- [ ] 02-03-PLAN.md — Onboarding Agent (9-step conversational state machine with TDEE/macro calculation)
+- [ ] 02-04-PLAN.md — Program Generator (exercise filtering, HARD-tier AI, validation, DB insertion, overview display)
+- [ ] 02-05-PLAN.md — Wiring + integration tests + human verification (connect all workflows, end-to-end test)
 
 ### Phase 3: Mini App + Workout Loop
 **Goal**: User can open the Telegram Mini App and conduct a full workout session — viewing exercises with demos, logging sets with RPE, tracking rest, and seeing auto-progression recommendations
@@ -83,6 +90,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-03-20 |
-| 2. Bot + Program Generation | 0/TBD | Not started | - |
+| 2. Bot + Program Generation | 0/5 | Planning complete | - |
 | 3. Mini App + Workout Loop | 0/TBD | Not started | - |
 | 4. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

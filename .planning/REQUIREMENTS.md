@@ -23,15 +23,15 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Onboarding
 
-- [ ] **ONBR-01**: User can complete conversational onboarding via Telegram bot collecting personal data, goals, experience, schedule, equipment, nutrition preferences, lifestyle, and limitations
+- [x] **ONBR-01**: User can complete conversational onboarding via Telegram bot collecting personal data, goals, experience, schedule, equipment, nutrition preferences, lifestyle, and limitations
 - [x] **ONBR-02**: System calculates BMR (Mifflin-St Jeor), TDEE, and macro targets upon onboarding completion
-- [ ] **ONBR-03**: User can review and confirm profile summary before program generation begins
+- [x] **ONBR-03**: User can review and confirm profile summary before program generation begins
 
 ### Workout Programming
 
-- [ ] **WKPR-01**: AI generates personalized multi-week workout program using flagship model with exercise-level detail (sets, reps, RPE targets, rest periods, tempo)
-- [ ] **WKPR-02**: Generated programs validate all exercise IDs against exercises table (no phantom references)
-- [ ] **WKPR-03**: Generated programs respect user's available equipment, schedule, experience level, and injuries/limitations
+- [x] **WKPR-01**: AI generates personalized multi-week workout program using flagship model with exercise-level detail (sets, reps, RPE targets, rest periods, tempo)
+- [x] **WKPR-02**: Generated programs validate all exercise IDs against exercises table (no phantom references)
+- [x] **WKPR-03**: Generated programs respect user's available equipment, schedule, experience level, and injuries/limitations
 - [x] **WKPR-04**: Sets per muscle per week constrained within MEV-MRV bounds for user's experience level
 
 ### Workout Coaching
@@ -96,7 +96,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **AUTO-02**: End-of-day nutrition summary if user has logged meals
 - [ ] **AUTO-03**: Weekly check-in prompt (Sunday evening)
 - [x] **AUTO-04**: n8n Error Trigger workflow with retry logic on all external service calls (OpenRouter, USDA, Telegram)
-- [ ] **AUTO-05**: Per-call AI cost logging to conversation_history with per-user daily cost circuit breaker
+- [x] **AUTO-05**: Per-call AI cost logging to conversation_history with per-user daily cost circuit breaker
 
 ### Error Handling
 
@@ -148,18 +148,18 @@ Deferred to future release. Tracked but not in current roadmap.
 | EXDB-02 | Phase 1 | Complete |
 | EXDB-03 | Phase 1 | Complete |
 | EXDB-04 | Phase 1 | Complete |
-| ONBR-01 | Phase 2 | Pending |
+| ONBR-01 | Phase 2 | Complete |
 | ONBR-02 | Phase 2 | Complete |
-| ONBR-03 | Phase 2 | Pending |
+| ONBR-03 | Phase 2 | Complete |
 | TGBT-01 | Phase 2 | Complete |
 | TGBT-02 | Phase 2 | Complete |
 | TGBT-03 | Phase 2 | Complete |
-| WKPR-01 | Phase 2 | Pending |
-| WKPR-02 | Phase 2 | Pending |
-| WKPR-03 | Phase 2 | Pending |
+| WKPR-01 | Phase 2 | Complete |
+| WKPR-02 | Phase 2 | Complete |
+| WKPR-03 | Phase 2 | Complete |
 | WKPR-04 | Phase 2 | Complete |
 | AUTO-04 | Phase 2 | Complete |
-| AUTO-05 | Phase 2 | Pending |
+| AUTO-05 | Phase 2 | Complete |
 | ERRH-01 | Phase 2 | Complete |
 | ERRH-02 | Phase 2 | Complete |
 | ERRH-03 | Phase 2 | Complete |

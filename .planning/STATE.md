@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 02-bot-program-generation 02-03-PLAN.md
-last_updated: "2026-03-21T17:00:32.244Z"
+stopped_at: Completed 02-bot-program-generation 02-04-PLAN.md
+last_updated: "2026-03-21T17:08:20.433Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02-bot-program-generation P02 | 4 | 2 tasks | 2 files |
 | Phase 02-bot-program-generation P01 | 5 | 2 tasks | 6 files |
 | Phase 02-bot-program-generation P03 | 6 | 1 tasks | 1 files |
+| Phase 02-bot-program-generation P04 | 12 | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,8 @@ Recent decisions affecting current work:
 - [Phase 02-bot-program-generation]: Error Trigger workflow active=false by default — user must activate after import and set as errorWorkflow in all other Phase 2 workflows
 - [Phase 02-bot-program-generation]: occupation_activity defaults to 'moderate' when lifestyle step is skipped — ensures TDEE calculation never crashes with undefined activity multiplier
 - [Phase 02-bot-program-generation]: executeWorkflow node uses waitForSubWorkflow: false — program generation is async; bot sends Generating message immediately without waiting for sub-workflow to complete
+- [Phase 02-bot-program-generation]: Insert Sessions uses Code node to compute scheduled_date as start_date + week_offset + day_offset; all 4 weeks inserted in one batch with Prefer: return=representation to capture session_ids
+- [Phase 02-bot-program-generation]: Build Generation Prompt is the single re-entry point for both model-tier fallback AND validation retry — both paths carry context flags (_useFallbackModel, _retryCount, _retryPromptAddition)
 
 ### Pending Todos
 
@@ -106,6 +109,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-21T17:00:32.241Z
-Stopped at: Completed 02-bot-program-generation 02-03-PLAN.md
+Last session: 2026-03-21T17:08:20.429Z
+Stopped at: Completed 02-bot-program-generation 02-04-PLAN.md
 Resume file: None

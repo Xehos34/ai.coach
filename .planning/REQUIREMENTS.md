@@ -24,7 +24,7 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Onboarding
 
 - [ ] **ONBR-01**: User can complete conversational onboarding via Telegram bot collecting personal data, goals, experience, schedule, equipment, nutrition preferences, lifestyle, and limitations
-- [ ] **ONBR-02**: System calculates BMR (Mifflin-St Jeor), TDEE, and macro targets upon onboarding completion
+- [x] **ONBR-02**: System calculates BMR (Mifflin-St Jeor), TDEE, and macro targets upon onboarding completion
 - [ ] **ONBR-03**: User can review and confirm profile summary before program generation begins
 
 ### Workout Programming
@@ -32,7 +32,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **WKPR-01**: AI generates personalized multi-week workout program using flagship model with exercise-level detail (sets, reps, RPE targets, rest periods, tempo)
 - [ ] **WKPR-02**: Generated programs validate all exercise IDs against exercises table (no phantom references)
 - [ ] **WKPR-03**: Generated programs respect user's available equipment, schedule, experience level, and injuries/limitations
-- [ ] **WKPR-04**: Sets per muscle per week constrained within MEV-MRV bounds for user's experience level
+- [x] **WKPR-04**: Sets per muscle per week constrained within MEV-MRV bounds for user's experience level
 
 ### Workout Coaching
 
@@ -95,14 +95,14 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **AUTO-01**: Scheduled workout reminder on training day mornings
 - [ ] **AUTO-02**: End-of-day nutrition summary if user has logged meals
 - [ ] **AUTO-03**: Weekly check-in prompt (Sunday evening)
-- [ ] **AUTO-04**: n8n Error Trigger workflow with retry logic on all external service calls (OpenRouter, USDA, Telegram)
+- [x] **AUTO-04**: n8n Error Trigger workflow with retry logic on all external service calls (OpenRouter, USDA, Telegram)
 - [ ] **AUTO-05**: Per-call AI cost logging to conversation_history with per-user daily cost circuit breaker
 
 ### Error Handling
 
-- [ ] **ERRH-01**: All AI API calls have 3 retries with exponential backoff and model-tier fallback
-- [ ] **ERRH-02**: User-facing error messages for common failures (AI timeout, database error, invalid input)
-- [ ] **ERRH-03**: Input validation on all user data (weight 0-500kg, reps 0-100, RPE 1-10, calories 0-10000)
+- [x] **ERRH-01**: All AI API calls have 3 retries with exponential backoff and model-tier fallback
+- [x] **ERRH-02**: User-facing error messages for common failures (AI timeout, database error, invalid input)
+- [x] **ERRH-03**: Input validation on all user data (weight 0-500kg, reps 0-100, RPE 1-10, calories 0-10000)
 
 ## v2 Requirements
 
@@ -149,7 +149,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | EXDB-03 | Phase 1 | Complete |
 | EXDB-04 | Phase 1 | Complete |
 | ONBR-01 | Phase 2 | Pending |
-| ONBR-02 | Phase 2 | Pending |
+| ONBR-02 | Phase 2 | Complete |
 | ONBR-03 | Phase 2 | Pending |
 | TGBT-01 | Phase 2 | Complete |
 | TGBT-02 | Phase 2 | Complete |
@@ -157,12 +157,12 @@ Deferred to future release. Tracked but not in current roadmap.
 | WKPR-01 | Phase 2 | Pending |
 | WKPR-02 | Phase 2 | Pending |
 | WKPR-03 | Phase 2 | Pending |
-| WKPR-04 | Phase 2 | Pending |
-| AUTO-04 | Phase 2 | Pending |
+| WKPR-04 | Phase 2 | Complete |
+| AUTO-04 | Phase 2 | Complete |
 | AUTO-05 | Phase 2 | Pending |
-| ERRH-01 | Phase 2 | Pending |
-| ERRH-02 | Phase 2 | Pending |
-| ERRH-03 | Phase 2 | Pending |
+| ERRH-01 | Phase 2 | Complete |
+| ERRH-02 | Phase 2 | Complete |
+| ERRH-03 | Phase 2 | Complete |
 | WKCO-01 | Phase 3 | Pending |
 | WKCO-02 | Phase 3 | Pending |
 | WKCO-03 | Phase 3 | Pending |

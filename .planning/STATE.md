@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 02-bot-program-generation 02-02-PLAN.md
-last_updated: "2026-03-21T16:49:17.320Z"
+stopped_at: Completed 02-bot-program-generation 02-01-PLAN.md
+last_updated: "2026-03-21T16:50:27.815Z"
 last_activity: 2026-03-20 — Roadmap created, ready for phase planning
 progress:
   total_phases: 4
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-foundation P04 | 45 | 2 tasks | 5 files |
 | Phase 01-foundation P06 | 3 | 2 tasks | 2 files |
 | Phase 02-bot-program-generation P02 | 4 | 2 tasks | 2 files |
+| Phase 02-bot-program-generation P01 | 5 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -87,6 +88,8 @@ Recent decisions affecting current work:
 - [Phase 01-foundation]: deploy-phase-1.sh uses --no-verify-jwt on supabase functions deploy validate-telegram so the function handles its own HMAC auth without Supabase pre-check
 - [Phase 02-bot-program-generation]: Message Router uses placeholder NoOp nodes for Onboarding Agent and Program Generator — downstream plans wire these
 - [Phase 02-bot-program-generation]: C:/Program Files/Git/program command makes live Supabase query for active programs rather than static stub
+- [Phase 02-bot-program-generation]: Plan spec BMR/macro values contain arithmetic errors — formula is correct (1797.5 male, 626 carbs); tests verify formula output not spec typos
+- [Phase 02-bot-program-generation]: Error Trigger workflow active=false by default — user must activate after import and set as errorWorkflow in all other Phase 2 workflows
 
 ### Pending Todos
 
@@ -100,6 +103,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-21T16:49:17.316Z
-Stopped at: Completed 02-bot-program-generation 02-02-PLAN.md
+Last session: 2026-03-21T16:50:27.812Z
+Stopped at: Completed 02-bot-program-generation 02-01-PLAN.md
 Resume file: None

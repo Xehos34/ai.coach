@@ -73,6 +73,7 @@ Recent decisions affecting current work:
 - All: OpenRouter as AI gateway (model-agnostic, three-tier routing)
 - Phase 1: Two-client Supabase pattern required from day one (service_role server-side only)
 - Phase 2: grammY 1.41.1 (not Telegraf) for Telegram bot framework
+- Phase 2: Model routing updated 2026-03-21 — HARD: claude-sonnet-4.6, MEDIUM: gemini-2.5-flash (thinking toggle), EASY: gpt-4.1-nano:floor. Chinese models (DeepSeek V3.2) viable as MEDIUM fallback. ~$0.87/user/month
 - Phase 3: React 18 + Vite 5.x for Mini App (do not upgrade to React 19 — TMA SDK compatibility unverified)
 - [Phase 01-foundation]: test-rls.sh validates all 16 tables and RLS-enabled count (not just spot-check) for complete enforcement confidence
 - [Phase 01-foundation]: test-hybrid-search.sh uses match_threshold=0.0 to bypass similarity filter — smoke-tests function existence, not scoring quality

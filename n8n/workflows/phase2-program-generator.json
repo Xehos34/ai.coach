@@ -1,6 +1,6 @@
 {
   "name": "[Phase2-3] Program Generator",
-  "notes": "SETUP REQUIRED before activating:\n1. Ensure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_HARD, MODEL_HARD_FALLBACK, TELEGRAM_BOT_TOKEN are set as n8n environment variables.\n2. MODEL_HARD defaults to 'anthropic/claude-sonnet-4' if unset.\n3. MODEL_HARD_FALLBACK defaults to 'google/gemini-2.5-pro' if unset.\n4. This workflow is called by [Phase2-2] Onboarding Agent via Execute Workflow node (async — waitForSubWorkflow: false).\n5. Error workflow: set [Phase2-0] Error Trigger as errorWorkflow after importing it.\n6. Do NOT activate this workflow until the Onboarding Agent and Message Router are also imported.",
+  "notes": "SETUP REQUIRED before activating:\n1. Ensure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_HARD, MODEL_HARD_FALLBACK, TELEGRAM_BOT_TOKEN are set as n8n environment variables.\n2. MODEL_HARD defaults to 'anthropic/claude-sonnet-4.6' if unset.\n3. MODEL_HARD_FALLBACK defaults to 'google/gemini-2.5-pro' if unset.\n4. This workflow is called by [Phase2-2] Onboarding Agent via Execute Workflow node (async — waitForSubWorkflow: false).\n5. Error workflow: set [Phase2-0] Error Trigger as errorWorkflow after importing it.\n6. Do NOT activate this workflow until the Onboarding Agent and Message Router are also imported.",
   "active": false,
   "settings": {
     "errorWorkflow": "[Phase2-0] Error Trigger",
@@ -85,7 +85,7 @@
       "typeVersion": 2,
       "position": [1340, 400],
       "parameters": {
-        "jsCode": "// Select Model: choose primary HARD-tier model or fallback based on useFallbackModel flag\nconst data = $input.first().json;\nconst useFallback = data.useFallbackModel === true;\nconst model = useFallback\n  ? ($env.MODEL_HARD_FALLBACK || 'google/gemini-2.5-pro')\n  : ($env.MODEL_HARD || 'anthropic/claude-sonnet-4');\n\nreturn [{ json: { ...data, selectedModel: model, isFallback: useFallback } }];"
+        "jsCode": "// Select Model: choose primary HARD-tier model or fallback based on useFallbackModel flag\nconst data = $input.first().json;\nconst useFallback = data.useFallbackModel === true;\nconst model = useFallback\n  ? ($env.MODEL_HARD_FALLBACK || 'google/gemini-2.5-pro')\n  : ($env.MODEL_HARD || 'anthropic/claude-sonnet-4.6');\n\nreturn [{ json: { ...data, selectedModel: model, isFallback: useFallback } }];"
       }
     },
     {
@@ -239,7 +239,7 @@
       "typeVersion": 2,
       "position": [2220, 300],
       "parameters": {
-        "jsCode": "// Log Generation Cost: write cost to conversation_history\nconst data = $input.first().json;\nconst COST_PER_1K = {\n  'anthropic/claude-sonnet-4': { input: 0.003, output: 0.015 },\n  'openai/gpt-4.1-mini': { input: 0.0004, output: 0.0016 },\n  'openai/gpt-4.1-nano': { input: 0.0001, output: 0.0004 },\n  'google/gemini-2.5-pro': { input: 0.00125, output: 0.01 }\n};\n\nconst model = data.model || ($env.MODEL_HARD || 'anthropic/claude-sonnet-4');\nconst usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };\nconst rates = COST_PER_1K[model] || COST_PER_1K['anthropic/claude-sonnet-4'];\nconst cost = (usage.prompt_tokens / 1000 * rates.input) + (usage.completion_tokens / 1000 * rates.output);\n\nreturn [{ json: {\n  ...data,\n  _costLogPayload: {\n    user_id: data.userId,\n    role: 'assistant',\n    content: `[Program generation via ${model}]`,\n    model_used: model,\n    tokens_input: usage.prompt_tokens,\n    tokens_output: usage.completion_tokens,\n    cost_usd: Math.round(cost * 100000) / 100000,\n    intent: 'program_generation'\n  }\n} }];"
+        "jsCode": "// Log Generation Cost: write cost to conversation_history\nconst data = $input.first().json;\nconst COST_PER_1K = {\n  'anthropic/claude-sonnet-4.6': { input: 0.003, output: 0.015 },\n  'openai/gpt-4.1-mini': { input: 0.0004, output: 0.0016 },\n  'openai/gpt-4.1-nano': { input: 0.0001, output: 0.0004 },\n  'google/gemini-2.5-pro': { input: 0.00125, output: 0.01 }\n};\n\nconst model = data.model || ($env.MODEL_HARD || 'anthropic/claude-sonnet-4.6');\nconst usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };\nconst rates = COST_PER_1K[model] || COST_PER_1K['anthropic/claude-sonnet-4.6'];\nconst cost = (usage.prompt_tokens / 1000 * rates.input) + (usage.completion_tokens / 1000 * rates.output);\n\nreturn [{ json: {\n  ...data,\n  _costLogPayload: {\n    user_id: data.userId,\n    role: 'assistant',\n    content: `[Program generation via ${model}]`,\n    model_used: model,\n    tokens_input: usage.prompt_tokens,\n    tokens_output: usage.completion_tokens,\n    cost_usd: Math.round(cost * 100000) / 100000,\n    intent: 'program_generation'\n  }\n} }];"
       }
     },
     {
@@ -433,7 +433,7 @@
           "frequency": "={{ $json.training_frequency || 3 }}",
           "split_structure": "={{ JSON.stringify($json.program.weeks[0].sessions.map(s => s.day_name)) }}",
           "sets_per_muscle_per_week": "={{ JSON.stringify($json.setsPerMuscle || {}) }}",
-          "generated_by": "={{ $json.model || ($env.MODEL_HARD || 'anthropic/claude-sonnet-4') }}",
+          "generated_by": "={{ $json.model || ($env.MODEL_HARD || 'anthropic/claude-sonnet-4.6') }}",
           "generation_context": "={{ JSON.stringify({ experience: $json.training_experience, equipment: $json.equipment_access, frequency: $json.training_frequency }) }}",
           "status": "active"
         },

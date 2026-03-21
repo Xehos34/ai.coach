@@ -1,0 +1,87 @@
+{
+  "name": "[Phase2-0] Error Trigger",
+  "notes": "FIRST WORKFLOW — must be active before any other Phase 2 workflow.\nCatches failures from all other workflows and sends an admin alert via Telegram.\n\nSETUP REQUIRED:\n1. Set n8n environment variable ADMIN_TELEGRAM_CHAT_ID to your admin Telegram chat ID.\n2. Set n8n environment variable TELEGRAM_BOT_TOKEN to your bot token.\n3. Activate this workflow via n8n UI toggle before activating any other Phase 2 workflow.\n4. In all other workflows: Settings → Error Workflow → select '[Phase2-0] Error Trigger'.",
+  "nodes": [
+    {
+      "id": "node-error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "parameters": {}
+    },
+    {
+      "id": "node-format-error",
+      "name": "Format Error Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "parameters": {
+        "jsCode": "const errorData = $input.first().json;\nconst workflowName = errorData.workflow?.name ?? 'Unknown Workflow';\nconst lastNode = errorData.execution?.lastNodeExecuted ?? 'Unknown Node';\nconst errorMessage = errorData.execution?.error?.message ?? 'No error message';\nconst executionId = errorData.execution?.id ?? 'unknown';\nconst timestamp = new Date().toISOString();\n\n// Try to extract telegram_id from execution data if available\nlet telegramId = 'unknown';\ntry {\n  const executionData = errorData.execution?.data;\n  if (executionData) {\n    const jsonStr = JSON.stringify(executionData);\n    const match = jsonStr.match(/\"telegram_id\"\\s*:\\s*(\\d+)/);\n    if (match) telegramId = match[1];\n  }\n} catch (e) {}\n\nconst message = `\u26a0\ufe0f FITCOACH ERROR\\n\\nWorkflow: ${workflowName}\\nNode: ${lastNode}\\nError: ${errorMessage}\\nUser TG ID: ${telegramId}\\nTime: ${timestamp}\\nExecution: ${executionId}`;\n\nreturn [{ json: { chat_id: '{{ $env.ADMIN_TELEGRAM_CHAT_ID }}', text: message, parse_mode: 'HTML' } }];"
+      }
+    },
+    {
+      "id": "node-send-admin-alert",
+      "name": "Send Admin Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ JSON.stringify($json.chat_id) }},\n  \"text\": {{ JSON.stringify($json.text) }},\n  \"parse_mode\": {{ JSON.stringify($json.parse_mode) }}\n}",
+        "options": {
+          "retry": {
+            "enabled": true,
+            "maxTries": 2,
+            "waitBetweenTries": 3000
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        },
+        "onError": "continueRegularOutput"
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Message": {
+      "main": [
+        [
+          {
+            "node": "Send Admin Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-21T00:00:00.000Z",
+  "versionId": "1",
+  "active": false
+}

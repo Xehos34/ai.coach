@@ -1,0 +1,1536 @@
+{
+  "name": "[Phase2-2] Onboarding Agent",
+  "notes": "SETUP REQUIRED before activating:\n1. Ensure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_EASY, TELEGRAM_BOT_TOKEN are set as n8n environment variables.\n2. This workflow is called by [Phase2-1] Message Router via Execute Workflow node.\n3. The 'Trigger Program Generator' node references '[Phase2-3] Program Generator' — update the workflowId after importing that workflow.\n4. Do NOT activate this workflow until the Message Router is also imported and wired.\n5. Error workflow: set [Phase2-0] Error Trigger as errorWorkflow after importing it.",
+  "nodes": [
+    {
+      "id": "node-onboarding-trigger",
+      "name": "Onboarding Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [240, 400],
+      "parameters": {}
+    },
+    {
+      "id": "node-step-router",
+      "name": "Step Router",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 400],
+      "parameters": {
+        "jsCode": "// Step Router: determines which handler to invoke based on onboardingStep + callbacks\nconst input = $input.first().json;\nconst { onboardingStep, isCallback, callbackData, text, firstName } = input;\n\nlet routedStep = onboardingStep || 'welcome';\n\nif (isCallback && callbackData) {\n  // Edit callbacks from summary card jump to that section\n  if (callbackData === 'edit_p') routedStep = 'personal_data';\n  else if (callbackData === 'edit_g') routedStep = 'goals';\n  else if (callbackData === 'edit_ex') routedStep = 'experience';\n  else if (callbackData === 'edit_s') routedStep = 'schedule';\n  else if (callbackData === 'edit_e') routedStep = 'equipment';\n  else if (callbackData === 'edit_l') routedStep = 'limitations';\n  else if (callbackData === 'confirm_profile') routedStep = 'generate_program';\n  else if (callbackData === 'skip_nutrition') routedStep = 'lifestyle';\n  else if (callbackData === 'skip_lifestyle') routedStep = 'limitations';\n  else if (callbackData === 'skip_limitations') routedStep = 'confirmation';\n  // For other callbacks, stay on current step to process them\n}\n\nreturn [{ json: { ...input, routedStep } }];"
+      }
+    },
+    {
+      "id": "node-step-switch",
+      "name": "Step Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [680, 400],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-welcome", "leftValue": "={{ $json.routedStep }}", "rightValue": "welcome", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-personal", "leftValue": "={{ $json.routedStep }}", "rightValue": "personal_data", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-goals", "leftValue": "={{ $json.routedStep }}", "rightValue": "goals", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 2
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-experience", "leftValue": "={{ $json.routedStep }}", "rightValue": "experience", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 3
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-schedule", "leftValue": "={{ $json.routedStep }}", "rightValue": "schedule", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 4
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-equipment", "leftValue": "={{ $json.routedStep }}", "rightValue": "equipment", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 5
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-nutrition", "leftValue": "={{ $json.routedStep }}", "rightValue": "nutrition", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 6
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-lifestyle", "leftValue": "={{ $json.routedStep }}", "rightValue": "lifestyle", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 7
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-limitations", "leftValue": "={{ $json.routedStep }}", "rightValue": "limitations", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 8
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-confirmation", "leftValue": "={{ $json.routedStep }}", "rightValue": "confirmation", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 9
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "rule-generate", "leftValue": "={{ $json.routedStep }}", "rightValue": "generate_program", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 10
+            }
+          ]
+        },
+        "fallbackOutput": 0
+      }
+    },
+
+    {
+      "id": "node-handle-welcome",
+      "name": "Handle Welcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 100],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { chatId, firstName } = input;\nreturn [{ json: { ...input, welcomeMsg: `Hey ${firstName || 'there'}! I'm your AI fitness coach. Let's set up your profile so I can create a personalized workout program for you. It takes about 2 minutes.\\n\\nLet's start with some basics about you. Please send your age, gender, height, and weight in this format:\\n\\n<b>Example:</b> 28, male, 178cm, 82kg` } }];"
+      }
+    },
+    {
+      "id": "node-send-welcome",
+      "name": "Send Welcome Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.welcomeMsg) }},\n  \"parse_mode\": \"HTML\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-personal",
+      "name": "Advance to personal_data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 100],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"personal_data\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-personal-data",
+      "name": "Handle Personal Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 280],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { text, userId, chatId, telegramId, isCallback } = input;\n\n// Parse personal data from free text: age, gender, height, weight\n// Format: \"28, male, 178cm, 82kg\" or \"28 male 178 82\"\nconst regex = /(\\d+)\\s*[,\\/\\s]+\\s*(male|female|m|f|other|non-binary)\\s*[,\\/\\s]+\\s*(\\d+\\.?\\d*)\\s*(?:cm)?\\s*[,\\/\\s]+\\s*(\\d+\\.?\\d*)\\s*(?:kg)?/i;\nconst match = text && text.match(regex);\n\nif (!match) {\n  return [{ json: { ...input, parseError: true, errorMsg: \"That doesn't look right. Please enter your age, gender, height (cm), and weight (kg).\\n\\n<b>Example:</b> 28, male, 178, 82\" } }];\n}\n\nconst age = parseInt(match[1], 10);\nconst genderRaw = match[2].toLowerCase();\nconst height_cm = parseFloat(match[3]);\nconst weight_kg = parseFloat(match[4]);\n\n// Normalize gender\nconst gender = (genderRaw === 'm') ? 'male' : (genderRaw === 'f') ? 'female' : genderRaw;\n\n// Validate\nif (age < 13 || age > 120) {\n  return [{ json: { ...input, parseError: true, errorMsg: `Age must be between 13 and 120. You entered: ${age}. Please try again.\\n\\n<b>Example:</b> 28, male, 178, 82` } }];\n}\nif (height_cm < 50 || height_cm > 300) {\n  return [{ json: { ...input, parseError: true, errorMsg: `Height must be between 50cm and 300cm. You entered: ${height_cm}cm. Please try again.\\n\\n<b>Example:</b> 28, male, 178, 82` } }];\n}\nif (weight_kg <= 0 || weight_kg > 500) {\n  return [{ json: { ...input, parseError: true, errorMsg: `Weight must be between 0.1kg and 500kg. You entered: ${weight_kg}kg. Please try again.\\n\\n<b>Example:</b> 28, male, 178, 82` } }];\n}\n\nreturn [{ json: { ...input, parseError: false, age, gender, height_cm, weight_kg, confirmMsg: `Got it — ${age} years old, ${gender}, ${height_cm}cm, ${weight_kg}kg` } }];"
+      }
+    },
+    {
+      "id": "node-personal-data-error-check",
+      "name": "Personal Data Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1120, 280],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [{ "id": "cond-personal-valid", "leftValue": "={{ $json.parseError }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equal" } }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-send-personal-error",
+      "name": "Send Personal Data Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.errorMsg) }},\n  \"parse_mode\": \"HTML\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-save-personal-data",
+      "name": "Save Personal Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 360],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"age\": {{ $json.age }},\n  \"gender\": \"{{ $json.gender }}\",\n  \"height_cm\": {{ $json.height_cm }},\n  \"weight_kg\": {{ $json.weight_kg }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-confirm-personal-and-ask-goals",
+      "name": "Confirm Personal & Ask Goals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 360],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"{{ $json.confirmMsg }} \\u2705\\n\\nWhat's your primary fitness goal?\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [\n        { \"text\": \"Muscle Building (Bulk)\", \"callback_data\": \"goal_bulk\" },\n        { \"text\": \"Fat Loss (Cut)\", \"callback_data\": \"goal_cut\" }\n      ],\n      [\n        { \"text\": \"Body Recomposition\", \"callback_data\": \"goal_recomp\" },\n        { \"text\": \"Maintain Weight\", \"callback_data\": \"goal_maintain\" }\n      ],\n      [\n        { \"text\": \"General Fitness\", \"callback_data\": \"goal_general_fitness\" },\n        { \"text\": \"Athletic Performance\", \"callback_data\": \"goal_athlete\" }\n      ]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-goals",
+      "name": "Advance to goals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 360],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"goals\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-goals",
+      "name": "Handle Goals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 460],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback } = input;\n\nconst GOAL_MAP = {\n  'goal_bulk': { key: 'bulk', display: 'Muscle Building (Bulk)' },\n  'goal_cut': { key: 'cut', display: 'Fat Loss (Cut)' },\n  'goal_recomp': { key: 'recomp', display: 'Body Recomposition' },\n  'goal_maintain': { key: 'maintain', display: 'Maintain Weight' },\n  'goal_general_fitness': { key: 'general_fitness', display: 'General Fitness' },\n  'goal_athlete': { key: 'athlete', display: 'Athletic Performance' }\n};\n\nif (!isCallback || !callbackData || !GOAL_MAP[callbackData]) {\n  return [{ json: { ...input, parseError: true, errorMsg: 'Please select your goal using the buttons above.' } }];\n}\n\nconst goal = GOAL_MAP[callbackData];\nreturn [{ json: { ...input, parseError: false, primary_goal: goal.key, goalDisplay: goal.display } }];"
+      }
+    },
+    {
+      "id": "node-goals-valid-check",
+      "name": "Goals Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1120, 460],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [{ "id": "cond-goals-valid", "leftValue": "={{ $json.parseError }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equal" } }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-send-goals-error",
+      "name": "Send Goals Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 400],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.errorMsg) }},\n  \"parse_mode\": \"HTML\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-save-goal",
+      "name": "Save Goal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 540],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"primary_goal\": \"{{ $json.primary_goal }}\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-confirm-goal-ask-experience",
+      "name": "Confirm Goal & Ask Experience",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 540],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Goal set to <b>{{ $json.goalDisplay }}</b> \\u2705\\n\\nHow would you describe your training experience?\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [{ \"text\": \"Beginner (< 1 year)\", \"callback_data\": \"exp_beginner\" }],\n      [{ \"text\": \"Intermediate (1-3 years)\", \"callback_data\": \"exp_intermediate\" }],\n      [{ \"text\": \"Advanced (3+ years)\", \"callback_data\": \"exp_advanced\" }]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-experience",
+      "name": "Advance to experience",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 540],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"experience\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-experience",
+      "name": "Handle Experience",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 640],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback } = input;\n\nconst EXP_MAP = {\n  'exp_beginner': { key: 'beginner', display: 'Beginner' },\n  'exp_intermediate': { key: 'intermediate', display: 'Intermediate' },\n  'exp_advanced': { key: 'advanced', display: 'Advanced' }\n};\n\nif (!isCallback || !callbackData || !EXP_MAP[callbackData]) {\n  return [{ json: { ...input, parseError: true, errorMsg: 'Please select your experience level using the buttons above.' } }];\n}\n\nconst exp = EXP_MAP[callbackData];\nreturn [{ json: { ...input, parseError: false, training_experience: exp.key, expDisplay: exp.display } }];"
+      }
+    },
+    {
+      "id": "node-experience-valid-check",
+      "name": "Experience Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1120, 640],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [{ "id": "cond-exp-valid", "leftValue": "={{ $json.parseError }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equal" } }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-send-experience-error",
+      "name": "Send Experience Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 580],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.errorMsg) }},\n  \"parse_mode\": \"HTML\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-save-experience",
+      "name": "Save Experience",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 720],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"training_experience\": \"{{ $json.training_experience }}\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-confirm-experience-ask-schedule",
+      "name": "Confirm Experience & Ask Schedule",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 720],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Experience: <b>{{ $json.expDisplay }}</b> \\u2705\\n\\nHow many days per week can you train?\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [\n        { \"text\": \"2 days\", \"callback_data\": \"freq_2\" },\n        { \"text\": \"3 days\", \"callback_data\": \"freq_3\" },\n        { \"text\": \"4 days\", \"callback_data\": \"freq_4\" }\n      ],\n      [\n        { \"text\": \"5 days\", \"callback_data\": \"freq_5\" },\n        { \"text\": \"6 days\", \"callback_data\": \"freq_6\" }\n      ]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-schedule",
+      "name": "Advance to schedule",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 720],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"schedule\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-schedule",
+      "name": "Handle Schedule",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 820],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback } = input;\n\nconst FREQ_MAP = { 'freq_2': 2, 'freq_3': 3, 'freq_4': 4, 'freq_5': 5, 'freq_6': 6 };\nconst DURATION_MAP = {\n  'dur_30': 30, 'dur_45': 45, 'dur_60': 60,\n  'dur_75': 75, 'dur_90': 90, 'dur_120': 120\n};\nconst DAY_MAP = {\n  'day_mon': 'Monday', 'day_tue': 'Tuesday', 'day_wed': 'Wednesday',\n  'day_thu': 'Thursday', 'day_fri': 'Friday', 'day_sat': 'Saturday', 'day_sun': 'Sunday'\n};\n\nif (!isCallback || !callbackData) {\n  return [{ json: { ...input, parseError: true, errorMsg: 'Please use the buttons to select your schedule.' } }];\n}\n\n// Handle frequency selection\nif (FREQ_MAP[callbackData] !== undefined) {\n  const freq = FREQ_MAP[callbackData];\n  return [{ json: { ...input, parseError: false, schedulePhase: 'select_days', training_frequency: freq,\n    promptMsg: `${freq} days per week \\u2705\\n\\nWhich days work best? Select all that apply, then tap <b>Done</b>.`,\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: 'Mon', callback_data: 'day_mon' },\n          { text: 'Tue', callback_data: 'day_tue' },\n          { text: 'Wed', callback_data: 'day_wed' },\n          { text: 'Thu', callback_data: 'day_thu' }\n        ],\n        [\n          { text: 'Fri', callback_data: 'day_fri' },\n          { text: 'Sat', callback_data: 'day_sat' },\n          { text: 'Sun', callback_data: 'day_sun' }\n        ],\n        [{ text: 'Done selecting days', callback_data: 'days_done' }]\n      ]\n    }\n  } }];\n}\n\n// Handle days_done: ask for session duration\nif (callbackData === 'days_done') {\n  return [{ json: { ...input, parseError: false, schedulePhase: 'select_duration',\n    promptMsg: 'Got it! How long are your training sessions usually?',\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: '30 min', callback_data: 'dur_30' },\n          { text: '45 min', callback_data: 'dur_45' },\n          { text: '60 min', callback_data: 'dur_60' }\n        ],\n        [\n          { text: '75 min', callback_data: 'dur_75' },\n          { text: '90 min', callback_data: 'dur_90' },\n          { text: '2 hours', callback_data: 'dur_120' }\n        ]\n      ]\n    }\n  } }];\n}\n\n// Handle duration selection - schedule complete\nif (DURATION_MAP[callbackData] !== undefined) {\n  const session_duration = DURATION_MAP[callbackData];\n  return [{ json: { ...input, parseError: false, schedulePhase: 'complete', session_duration,\n    confirmMsg: `Session duration: ${session_duration} minutes \\u2705` } }];\n}\n\n// Handle day selection callbacks (ignored here, tracked client-side via day markers)\nif (DAY_MAP[callbackData]) {\n  return [{ json: { ...input, parseError: false, schedulePhase: 'day_toggled',\n    dayToggled: DAY_MAP[callbackData],\n    promptMsg: `Day toggled. Continue selecting days or tap <b>Done</b> when finished.`,\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: 'Mon', callback_data: 'day_mon' },\n          { text: 'Tue', callback_data: 'day_tue' },\n          { text: 'Wed', callback_data: 'day_wed' },\n          { text: 'Thu', callback_data: 'day_thu' }\n        ],\n        [\n          { text: 'Fri', callback_data: 'day_fri' },\n          { text: 'Sat', callback_data: 'day_sat' },\n          { text: 'Sun', callback_data: 'day_sun' }\n        ],\n        [{ text: 'Done selecting days', callback_data: 'days_done' }]\n      ]\n    }\n  } }];\n}\n\nreturn [{ json: { ...input, parseError: true, errorMsg: 'Please use the buttons to select your schedule.' } }];"
+      }
+    },
+    {
+      "id": "node-schedule-complete-check",
+      "name": "Schedule Phase?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1120, 820],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-sched-complete", "leftValue": "={{ $json.schedulePhase }}", "rightValue": "complete", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-sched-error", "leftValue": "={{ $json.parseError }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equal" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-save-schedule",
+      "name": "Save Schedule",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 760],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"training_frequency\": {{ $json.training_frequency || 4 }},\n  \"session_duration\": {{ $json.session_duration }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-schedule-prompt",
+      "name": "Send Schedule Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 880],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.promptMsg || $json.errorMsg) }},\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {{ $json.replyMarkup ? JSON.stringify($json.replyMarkup) : '{}' }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-ask-equipment",
+      "name": "Ask Equipment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 760],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"{{ $json.confirmMsg }}\\n\\nWhat equipment do you have access to? Select all that apply:\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [\n        { \"text\": \"Barbell\", \"callback_data\": \"eq_barbell\" },\n        { \"text\": \"Dumbbells\", \"callback_data\": \"eq_dumbbells\" },\n        { \"text\": \"Cables\", \"callback_data\": \"eq_cables\" }\n      ],\n      [\n        { \"text\": \"Machines\", \"callback_data\": \"eq_machines\" },\n        { \"text\": \"Pull-up Bar\", \"callback_data\": \"eq_pullup\" },\n        { \"text\": \"Dip Station\", \"callback_data\": \"eq_dips\" }\n      ],\n      [\n        { \"text\": \"Kettlebells\", \"callback_data\": \"eq_kettlebells\" },\n        { \"text\": \"Bands\", \"callback_data\": \"eq_bands\" }\n      ],\n      [\n        { \"text\": \"Bodyweight Only\", \"callback_data\": \"eq_bodyweight\" },\n        { \"text\": \"Full Gym\", \"callback_data\": \"eq_fullgym\" }\n      ],\n      [{ \"text\": \"Done selecting\", \"callback_data\": \"eq_done\" }]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-equipment",
+      "name": "Advance to equipment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 760],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"equipment\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-equipment",
+      "name": "Handle Equipment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 1000],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback } = input;\n\nconst EQ_MAP = {\n  'eq_barbell': 'barbell',\n  'eq_dumbbells': 'dumbbells',\n  'eq_cables': 'cables',\n  'eq_machines': 'machines',\n  'eq_pullup': 'pull-up bar',\n  'eq_dips': 'dip station',\n  'eq_kettlebells': 'kettlebells',\n  'eq_bands': 'resistance bands',\n  'eq_bodyweight': 'bodyweight only',\n  'eq_fullgym': 'full gym'\n};\n\nconst LOC_MAP = {\n  'loc_commercial': 'commercial gym',\n  'loc_home_gym': 'home gym',\n  'loc_home_minimal': 'home (minimal)',\n  'loc_outdoor': 'outdoor',\n  'loc_hotel': 'hotel'\n};\n\nconst SPLIT_MAP = {\n  'split_ppl': 'Push/Pull/Legs',\n  'split_ul': 'Upper/Lower',\n  'split_fb': 'Full Body',\n  'split_bro': 'Bro Split',\n  'split_auto': 'Let me decide'\n};\n\nif (!isCallback || !callbackData) {\n  return [{ json: { ...input, parseError: true, errorMsg: 'Please use the buttons to select your equipment.' } }];\n}\n\n// Equipment item selection - toggle mode (we acknowledge and re-prompt)\nif (EQ_MAP[callbackData]) {\n  return [{ json: { ...input, parseError: false, equipPhase: 'selecting',\n    eqToggled: EQ_MAP[callbackData],\n    promptMsg: `Added: ${EQ_MAP[callbackData]}. Continue selecting or tap <b>Done</b>.`,\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: 'Barbell', callback_data: 'eq_barbell' },\n          { text: 'Dumbbells', callback_data: 'eq_dumbbells' },\n          { text: 'Cables', callback_data: 'eq_cables' }\n        ],\n        [\n          { text: 'Machines', callback_data: 'eq_machines' },\n          { text: 'Pull-up Bar', callback_data: 'eq_pullup' },\n          { text: 'Dip Station', callback_data: 'eq_dips' }\n        ],\n        [\n          { text: 'Kettlebells', callback_data: 'eq_kettlebells' },\n          { text: 'Bands', callback_data: 'eq_bands' }\n        ],\n        [\n          { text: 'Bodyweight Only', callback_data: 'eq_bodyweight' },\n          { text: 'Full Gym', callback_data: 'eq_fullgym' }\n        ],\n        [{ text: 'Done selecting', callback_data: 'eq_done' }]\n      ]\n    }\n  } }];\n}\n\n// Equipment done — ask training location\nif (callbackData === 'eq_done') {\n  return [{ json: { ...input, parseError: false, equipPhase: 'ask_location',\n    promptMsg: 'Where do you usually train?',\n    replyMarkup: {\n      inline_keyboard: [\n        [{ text: 'Commercial Gym', callback_data: 'loc_commercial' }],\n        [{ text: 'Home Gym', callback_data: 'loc_home_gym' }],\n        [{ text: 'Home (minimal equipment)', callback_data: 'loc_home_minimal' }],\n        [{ text: 'Outdoor', callback_data: 'loc_outdoor' }],\n        [{ text: 'Hotel / Travel', callback_data: 'loc_hotel' }]\n      ]\n    }\n  } }];\n}\n\n// Location selected — ask split preference\nif (LOC_MAP[callbackData]) {\n  const training_location = LOC_MAP[callbackData];\n  return [{ json: { ...input, parseError: false, equipPhase: 'ask_split', training_location,\n    promptMsg: 'Do you have a training split preference?',\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: 'Push/Pull/Legs', callback_data: 'split_ppl' },\n          { text: 'Upper/Lower', callback_data: 'split_ul' }\n        ],\n        [\n          { text: 'Full Body', callback_data: 'split_fb' },\n          { text: 'Bro Split', callback_data: 'split_bro' }\n        ],\n        [{ text: 'Let AI decide', callback_data: 'split_auto' }]\n      ]\n    }\n  } }];\n}\n\n// Split selected — equipment step complete\nif (SPLIT_MAP[callbackData]) {\n  const preferred_split = SPLIT_MAP[callbackData];\n  return [{ json: { ...input, parseError: false, equipPhase: 'complete', preferred_split,\n    confirmMsg: `Split preference: <b>${preferred_split}</b> \\u2705` } }];\n}\n\nreturn [{ json: { ...input, parseError: true, errorMsg: 'Please use the buttons to make a selection.' } }];"
+      }
+    },
+    {
+      "id": "node-equipment-phase-check",
+      "name": "Equipment Phase?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1120, 1000],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-eq-complete", "leftValue": "={{ $json.equipPhase }}", "rightValue": "complete", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-eq-error", "leftValue": "={{ $json.parseError }}", "rightValue": true, "operator": { "type": "boolean", "operation": "equal" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-save-equipment",
+      "name": "Save Equipment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 940],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"training_location\": \"{{ $json.training_location || 'commercial gym' }}\",\n  \"preferred_split\": \"{{ $json.preferred_split || 'Let me decide' }}\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-equipment-prompt",
+      "name": "Send Equipment Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1060],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.promptMsg || $json.errorMsg) }},\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {{ $json.replyMarkup ? JSON.stringify($json.replyMarkup) : '{}' }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-ask-nutrition",
+      "name": "Ask Nutrition",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 940],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"{{ $json.confirmMsg }}\\n\\nWant to tell me about your nutrition preferences? This helps with meal suggestions later.\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [{ \"text\": \"Set Nutrition Preferences\", \"callback_data\": \"do_nutrition\" }],\n      [{ \"text\": \"Skip for now\", \"callback_data\": \"skip_nutrition\" }]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-nutrition",
+      "name": "Advance to nutrition",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 940],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"nutrition\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-nutrition",
+      "name": "Handle Nutrition",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 1180],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback } = input;\n\n// Skip: advance to lifestyle\nif (isCallback && callbackData === 'skip_nutrition') {\n  return [{ json: { ...input, nutritionPhase: 'skip' } }];\n}\n\n// User wants to set nutrition preferences — ask dietary restrictions\nif (isCallback && callbackData === 'do_nutrition') {\n  return [{ json: { ...input, nutritionPhase: 'ask_diet',\n    promptMsg: 'Any dietary restrictions? Select all that apply:',\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: 'Vegetarian', callback_data: 'diet_vegetarian' },\n          { text: 'Vegan', callback_data: 'diet_vegan' }\n        ],\n        [\n          { text: 'Gluten-Free', callback_data: 'diet_gluten_free' },\n          { text: 'Dairy-Free', callback_data: 'diet_dairy_free' }\n        ],\n        [\n          { text: 'Halal', callback_data: 'diet_halal' },\n          { text: 'Kosher', callback_data: 'diet_kosher' }\n        ],\n        [{ text: 'No restrictions', callback_data: 'diet_none' }]\n      ]\n    }\n  } }];\n}\n\nconst DIET_TYPES = {\n  'diet_vegetarian': 'vegetarian', 'diet_vegan': 'vegan',\n  'diet_gluten_free': 'gluten-free', 'diet_dairy_free': 'dairy-free',\n  'diet_halal': 'halal', 'diet_kosher': 'kosher', 'diet_none': 'none'\n};\n\n// Dietary restriction selected - ask meals per day\nif (isCallback && DIET_TYPES[callbackData]) {\n  const preferred_diet = DIET_TYPES[callbackData];\n  return [{ json: { ...input, nutritionPhase: 'ask_meals', preferred_diet,\n    promptMsg: 'How many meals do you eat per day?',\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: '2 meals', callback_data: 'meals_2' },\n          { text: '3 meals', callback_data: 'meals_3' },\n          { text: '4 meals', callback_data: 'meals_4' }\n        ],\n        [\n          { text: '5 meals', callback_data: 'meals_5' },\n          { text: '6+ meals', callback_data: 'meals_6' }\n        ]\n      ]\n    }\n  } }];\n}\n\nconst MEALS_MAP = { 'meals_2': 2, 'meals_3': 3, 'meals_4': 4, 'meals_5': 5, 'meals_6': 6 };\n\n// Meals per day selected - ask cooking skill\nif (isCallback && MEALS_MAP[callbackData] !== undefined) {\n  const meals_per_day = MEALS_MAP[callbackData];\n  return [{ json: { ...input, nutritionPhase: 'ask_cooking', meals_per_day,\n    promptMsg: 'How would you rate your cooking skill?',\n    replyMarkup: {\n      inline_keyboard: [\n        [{ text: 'Beginner (quick & simple meals)', callback_data: 'cook_beginner' }],\n        [{ text: 'Intermediate (comfortable with most recipes)', callback_data: 'cook_intermediate' }],\n        [{ text: 'Advanced (enjoy cooking, meal prep)', callback_data: 'cook_advanced' }]\n      ]\n    }\n  } }];\n}\n\nconst COOK_MAP = {\n  'cook_beginner': 'beginner', 'cook_intermediate': 'intermediate', 'cook_advanced': 'advanced'\n};\n\n// Cooking skill selected - nutrition complete\nif (isCallback && COOK_MAP[callbackData]) {\n  const cooking_skill = COOK_MAP[callbackData];\n  return [{ json: { ...input, nutritionPhase: 'complete', cooking_skill } }];\n}\n\nreturn [{ json: { ...input, nutritionPhase: 'ask_diet',\n  promptMsg: 'Any dietary restrictions? Select all that apply:',\n  replyMarkup: {\n    inline_keyboard: [\n      [\n        { text: 'Vegetarian', callback_data: 'diet_vegetarian' },\n        { text: 'Vegan', callback_data: 'diet_vegan' }\n      ],\n      [\n        { text: 'Gluten-Free', callback_data: 'diet_gluten_free' },\n        { text: 'Dairy-Free', callback_data: 'diet_dairy_free' }\n      ],\n      [{ text: 'No restrictions', callback_data: 'diet_none' }]\n    ]\n  }\n} }];"
+      }
+    },
+    {
+      "id": "node-nutrition-phase-check",
+      "name": "Nutrition Phase?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1120, 1180],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-nutr-skip", "leftValue": "={{ $json.nutritionPhase }}", "rightValue": "skip", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-nutr-complete", "leftValue": "={{ $json.nutritionPhase }}", "rightValue": "complete", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-save-nutrition",
+      "name": "Save Nutrition",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1120],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"preferred_diet\": \"{{ $json.preferred_diet || 'none' }}\",\n  \"meals_per_day\": {{ $json.meals_per_day || 4 }},\n  \"cooking_skill\": \"{{ $json.cooking_skill || 'intermediate' }}\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-nutrition-prompt",
+      "name": "Send Nutrition Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1240],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.promptMsg || 'Please use the buttons to continue.') }},\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {{ $json.replyMarkup ? JSON.stringify($json.replyMarkup) : '{}' }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-ask-lifestyle",
+      "name": "Ask Lifestyle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 1120],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Nutrition preferences saved \\u2705\\n\\nTell me about your lifestyle? This helps fine-tune your calorie needs.\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [{ \"text\": \"Set Lifestyle Info\", \"callback_data\": \"do_lifestyle\" }],\n      [{ \"text\": \"Skip for now\", \"callback_data\": \"skip_lifestyle\" }]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-lifestyle",
+      "name": "Advance to lifestyle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 1120],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"lifestyle\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-lifestyle",
+      "name": "Handle Lifestyle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 1360],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback } = input;\n\nif (isCallback && callbackData === 'skip_lifestyle') {\n  return [{ json: { ...input, lifestylePhase: 'skip' } }];\n}\n\nif (isCallback && callbackData === 'do_lifestyle') {\n  return [{ json: { ...input, lifestylePhase: 'ask_activity',\n    promptMsg: 'How active are you outside the gym during a typical day?',\n    replyMarkup: {\n      inline_keyboard: [\n        [{ text: 'Sedentary (desk job, minimal movement)', callback_data: 'act_sedentary' }],\n        [{ text: 'Lightly active (some walking)', callback_data: 'act_light' }],\n        [{ text: 'Moderately active (on feet often)', callback_data: 'act_moderate' }],\n        [{ text: 'Active (physical job or lots of walking)', callback_data: 'act_active' }],\n        [{ text: 'Very active (labor-intensive job)', callback_data: 'act_very_active' }]\n      ]\n    }\n  } }];\n}\n\nconst ACT_MAP = {\n  'act_sedentary': 'sedentary', 'act_light': 'light',\n  'act_moderate': 'moderate', 'act_active': 'active', 'act_very_active': 'very_active'\n};\n\nif (isCallback && ACT_MAP[callbackData]) {\n  const occupation_activity = ACT_MAP[callbackData];\n  return [{ json: { ...input, lifestylePhase: 'ask_sleep', occupation_activity,\n    promptMsg: 'How many hours of sleep do you typically get per night?',\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: '< 6 hours', callback_data: 'sleep_5' },\n          { text: '6 hours', callback_data: 'sleep_6' },\n          { text: '7 hours', callback_data: 'sleep_7' }\n        ],\n        [\n          { text: '8 hours', callback_data: 'sleep_8' },\n          { text: '9 hours', callback_data: 'sleep_9' },\n          { text: '> 9 hours', callback_data: 'sleep_10' }\n        ]\n      ]\n    }\n  } }];\n}\n\nconst SLEEP_MAP = {\n  'sleep_5': 5.0, 'sleep_6': 6.0, 'sleep_7': 7.0,\n  'sleep_8': 8.0, 'sleep_9': 9.0, 'sleep_10': 10.0\n};\n\nif (isCallback && SLEEP_MAP[callbackData] !== undefined) {\n  const sleep_hours = SLEEP_MAP[callbackData];\n  return [{ json: { ...input, lifestylePhase: 'ask_stress', sleep_hours,\n    promptMsg: 'How would you rate your current stress level?',\n    replyMarkup: {\n      inline_keyboard: [\n        [\n          { text: 'Low', callback_data: 'stress_low' },\n          { text: 'Moderate', callback_data: 'stress_moderate' },\n          { text: 'High', callback_data: 'stress_high' }\n        ]\n      ]\n    }\n  } }];\n}\n\nconst STRESS_MAP = { 'stress_low': 'low', 'stress_moderate': 'moderate', 'stress_high': 'high' };\n\nif (isCallback && STRESS_MAP[callbackData]) {\n  const stress_level = STRESS_MAP[callbackData];\n  return [{ json: { ...input, lifestylePhase: 'complete', stress_level } }];\n}\n\nreturn [{ json: { ...input, lifestylePhase: 'ask_activity',\n  promptMsg: 'How active are you outside the gym?',\n  replyMarkup: {\n    inline_keyboard: [\n      [{ text: 'Sedentary', callback_data: 'act_sedentary' }],\n      [{ text: 'Lightly active', callback_data: 'act_light' }],\n      [{ text: 'Moderately active', callback_data: 'act_moderate' }],\n      [{ text: 'Active', callback_data: 'act_active' }],\n      [{ text: 'Very active', callback_data: 'act_very_active' }]\n    ]\n  }\n} }];"
+      }
+    },
+    {
+      "id": "node-lifestyle-phase-check",
+      "name": "Lifestyle Phase?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1120, 1360],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-life-skip", "leftValue": "={{ $json.lifestylePhase }}", "rightValue": "skip", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-life-complete", "leftValue": "={{ $json.lifestylePhase }}", "rightValue": "complete", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-save-lifestyle",
+      "name": "Save Lifestyle",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"occupation_activity\": \"{{ $json.occupation_activity || 'moderate' }}\",\n  \"sleep_hours\": {{ $json.sleep_hours || 7 }},\n  \"stress_level\": \"{{ $json.stress_level || 'moderate' }}\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-lifestyle-prompt",
+      "name": "Send Lifestyle Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1420],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.promptMsg || 'Please use the buttons to continue.') }},\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {{ $json.replyMarkup ? JSON.stringify($json.replyMarkup) : '{}' }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-ask-limitations",
+      "name": "Ask Limitations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 1300],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Lifestyle info saved \\u2705\\n\\nDo you have any injuries or physical limitations I should know about when designing your program?\",\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [{ \"text\": \"I'll type my limitations\", \"callback_data\": \"do_limitations\" }],\n      [{ \"text\": \"No limitations, skip\", \"callback_data\": \"skip_limitations\" }]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-limitations",
+      "name": "Advance to limitations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 1300],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"limitations\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-limitations",
+      "name": "Handle Limitations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 1540],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst { callbackData, isCallback, text } = input;\n\nif (isCallback && callbackData === 'skip_limitations') {\n  return [{ json: { ...input, limitationsPhase: 'skip' } }];\n}\n\n// User wants to type limitations\nif (isCallback && callbackData === 'do_limitations') {\n  return [{ json: { ...input, limitationsPhase: 'awaiting_text',\n    promptMsg: 'Please describe any injuries or limitations. For example: \"Right shoulder impingement, no overhead pressing. Left knee pain on squats.\"\\n\\nOr type <b>none</b> if you have none.' } }];\n}\n\n// Free text for limitations (non-callback)\nif (!isCallback && text && text.trim().length > 0) {\n  const limitText = text.trim();\n  const limitations = limitText.toLowerCase() === 'none' ? [] : [limitText];\n  return [{ json: { ...input, limitationsPhase: 'complete', limitations,\n    limitationsText: limitText } }];\n}\n\nreturn [{ json: { ...input, limitationsPhase: 'awaiting_text',\n  promptMsg: 'Please type out any injuries or physical limitations, or type <b>none</b> if you have none.' } }];"
+      }
+    },
+    {
+      "id": "node-limitations-phase-check",
+      "name": "Limitations Phase?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1120, 1540],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-lim-skip", "leftValue": "={{ $json.limitationsPhase }}", "rightValue": "skip", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [{ "id": "cond-lim-complete", "leftValue": "={{ $json.limitationsPhase }}", "rightValue": "complete", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-save-limitations",
+      "name": "Save Limitations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1480],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"limitations\": {{ JSON.stringify($json.limitations || []) }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-limitations-prompt",
+      "name": "Send Limitations Prompt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1600],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.promptMsg || 'Please type your limitations or tap skip.') }},\n  \"parse_mode\": \"HTML\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-confirmation",
+      "name": "Advance to confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 1480],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"confirmation\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-fetch-profile-for-confirmation",
+      "name": "Fetch Profile for Confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 1720],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?user_id=eq.{{ $json.userId }}&select=*",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" }
+          ]
+        },
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-calculate-tdee",
+      "name": "Calculate TDEE and Macros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 1720],
+      "parameters": {
+        "jsCode": "const inputData = $('Step Router').first().json;\nconst profileArr = $input.first().json;\nconst profile = Array.isArray(profileArr) ? profileArr[0] : profileArr;\n\nif (!profile || !profile.weight_kg || !profile.height_cm || !profile.age) {\n  return [{ json: { ...inputData, calcError: true,\n    errorMsg: 'Something went wrong loading your profile. Please try again.' } }];\n}\n\nconst { weight_kg, height_cm, age, gender, primary_goal, occupation_activity, training_frequency } = profile;\n\n// Mifflin-St Jeor BMR\nconst base = 10 * weight_kg + 6.25 * height_cm - 5 * age;\nconst bmr = Math.round(gender === 'male' ? base + 5 : base - 161);\n\n// TDEE\nconst ACTIVITY_MULTIPLIERS = {\n  sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very_active: 1.9\n};\nconst activityKey = occupation_activity || 'moderate';\nconst tdee = Math.round(bmr * ACTIVITY_MULTIPLIERS[activityKey] + (training_frequency || 4) * 200);\n\n// Macros\nconst MACRO_TARGETS = {\n  bulk:            { cal_delta: 400,  protein: 1.8, fat: 0.8 },\n  cut:             { cal_delta: -500, protein: 2.2, fat: 0.7 },\n  recomp:          { cal_delta: 0,    protein: 2.0, fat: 0.8 },\n  maintain:        { cal_delta: 0,    protein: 1.6, fat: 0.8 },\n  general_fitness: { cal_delta: 0,    protein: 1.6, fat: 0.8 },\n  athlete:         { cal_delta: 200,  protein: 2.0, fat: 0.9 }\n};\n\nconst goalKey = primary_goal || 'maintain';\nconst goalMacros = MACRO_TARGETS[goalKey] || MACRO_TARGETS.maintain;\nconst target_calories = tdee + goalMacros.cal_delta;\nconst protein_g = Math.round(weight_kg * goalMacros.protein);\nconst fat_g = Math.round(weight_kg * goalMacros.fat);\nconst carbs_g = Math.round((target_calories - protein_g * 4 - fat_g * 9) / 4);\n\n// Goal display names\nconst GOAL_DISPLAY = {\n  bulk: 'Muscle Building (Bulk)', cut: 'Fat Loss (Cut)',\n  recomp: 'Body Recomposition', maintain: 'Maintain Weight',\n  general_fitness: 'General Fitness', athlete: 'Athletic Performance'\n};\nconst goalDelta = goalMacros.cal_delta > 0 ? `+${goalMacros.cal_delta}` : `${goalMacros.cal_delta}`;\n\n// Format summary card\nconst genderDisplay = gender === 'male' ? 'M' : gender === 'female' ? 'F' : gender;\nconst equipmentList = Array.isArray(profile.equipment_access) ? profile.equipment_access.join(', ') : (profile.training_location || 'Not specified');\nconst limitationsList = Array.isArray(profile.limitations) && profile.limitations.length > 0 ? profile.limitations.join(', ') : null;\n\nlet summaryText = `<b>Your Profile Summary</b>\\n\\n`;\nsummaryText += `<b>Personal:</b> ${age}${genderDisplay}, ${weight_kg}kg, ${height_cm}cm\\n`;\nsummaryText += `<b>Goal:</b> ${GOAL_DISPLAY[goalKey] || goalKey}\\n`;\nsummaryText += `<b>Experience:</b> ${profile.training_experience || 'Not specified'}\\n`;\nsummaryText += `<b>Schedule:</b> ${profile.training_frequency || 4} days/week, ${profile.session_duration || 60} min sessions\\n`;\nsummaryText += `<b>Location:</b> ${profile.training_location || 'Not specified'}\\n`;\nsummaryText += `<b>Split:</b> ${profile.preferred_split || 'AI will decide'}\\n`;\nif (limitationsList) summaryText += `<b>Limitations:</b> ${limitationsList}\\n`;\nsummaryText += `\\n<b>Calculated Targets:</b>\\n`;\nsummaryText += `BMR: ${bmr.toLocaleString()} kcal\\n`;\nsummaryText += `TDEE: ${tdee.toLocaleString()} kcal\\n`;\nsummaryText += `Target: ${target_calories.toLocaleString()} kcal (${goalDelta} vs TDEE)\\n`;\nsummaryText += `Protein: ${protein_g}g | Fat: ${fat_g}g | Carbs: ${carbs_g}g`;\n\nreturn [{ json: { ...inputData, profile, bmr, tdee, target_calories, protein_g, fat_g, carbs_g, summaryText, calcError: false } }];"
+      }
+    },
+    {
+      "id": "node-save-calculated-values",
+      "name": "Save Calculated Values",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1720],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?on_conflict=user_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"bmr\": {{ $json.bmr }},\n  \"tdee\": {{ $json.tdee }},\n  \"target_calories\": {{ $json.target_calories }},\n  \"protein_g\": {{ $json.protein_g }},\n  \"fat_g\": {{ $json.fat_g }},\n  \"carbs_g\": {{ $json.carbs_g }}\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-summary-card",
+      "name": "Send Summary Card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 1720],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": {{ JSON.stringify($json.summaryText) }},\n  \"parse_mode\": \"HTML\",\n  \"reply_markup\": {\n    \"inline_keyboard\": [\n      [\n        { \"text\": \"Edit Personal\", \"callback_data\": \"edit_p\" },\n        { \"text\": \"Edit Goals\", \"callback_data\": \"edit_g\" }\n      ],\n      [\n        { \"text\": \"Edit Experience\", \"callback_data\": \"edit_ex\" },\n        { \"text\": \"Edit Schedule\", \"callback_data\": \"edit_s\" }\n      ],\n      [\n        { \"text\": \"Edit Equipment\", \"callback_data\": \"edit_e\" },\n        { \"text\": \"Edit Limitations\", \"callback_data\": \"edit_l\" }\n      ],\n      [{ \"text\": \"Confirm & Generate Program\", \"callback_data\": \"confirm_profile\" }]\n    ]\n  }\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-advance-to-confirmation-step",
+      "name": "Advance to confirmation step",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 1720],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"onboarding_step\": \"confirmation\" }",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+
+    {
+      "id": "node-handle-generate-program",
+      "name": "Handle Generate Program",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 1900],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n// Validate this is truly a confirm callback\nif (!input.isCallback || input.callbackData !== 'confirm_profile') {\n  // Could be a re-entry or stale state — send them back to confirmation\n  return [{ json: { ...input, skipGenerate: true } }];\n}\nreturn [{ json: { ...input, skipGenerate: false } }];"
+      }
+    },
+    {
+      "id": "node-mark-onboarding-complete",
+      "name": "Mark Onboarding Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 1900],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/users?telegram_id=eq.{{ $json.telegramId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"onboarding_completed\": true,\n  \"onboarding_step\": \"completed\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-send-generating-message",
+      "name": "Send Generating Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 1900],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Content-Type", "value": "application/json" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Profile confirmed! Generating your personalized workout program... this takes about 30 seconds.\",\n  \"parse_mode\": \"HTML\"\n}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-trigger-program-generator",
+      "name": "Trigger Program Generator",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [1560, 1900],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "[Phase2-3] Program Generator"
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "fields": {
+          "values": [
+            { "name": "chatId", "stringValue": "={{ $json.chatId }}" },
+            { "name": "telegramId", "stringValue": "={{ $json.telegramId }}" },
+            { "name": "userId", "stringValue": "={{ $json.userId }}" }
+          ]
+        }
+      }
+    }
+  ],
+
+  "connections": {
+    "Onboarding Input": {
+      "main": [[{ "node": "Step Router", "type": "main", "index": 0 }]]
+    },
+    "Step Router": {
+      "main": [[{ "node": "Step Switch", "type": "main", "index": 0 }]]
+    },
+    "Step Switch": {
+      "main": [
+        [{ "node": "Handle Welcome", "type": "main", "index": 0 }],
+        [{ "node": "Handle Personal Data", "type": "main", "index": 0 }],
+        [{ "node": "Handle Goals", "type": "main", "index": 0 }],
+        [{ "node": "Handle Experience", "type": "main", "index": 0 }],
+        [{ "node": "Handle Schedule", "type": "main", "index": 0 }],
+        [{ "node": "Handle Equipment", "type": "main", "index": 0 }],
+        [{ "node": "Handle Nutrition", "type": "main", "index": 0 }],
+        [{ "node": "Handle Lifestyle", "type": "main", "index": 0 }],
+        [{ "node": "Handle Limitations", "type": "main", "index": 0 }],
+        [{ "node": "Fetch Profile for Confirmation", "type": "main", "index": 0 }],
+        [{ "node": "Handle Generate Program", "type": "main", "index": 0 }]
+      ]
+    },
+
+    "Handle Welcome": {
+      "main": [[{ "node": "Send Welcome Message", "type": "main", "index": 0 }]]
+    },
+    "Send Welcome Message": {
+      "main": [[{ "node": "Advance to personal_data", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Personal Data": {
+      "main": [[{ "node": "Personal Data Valid?", "type": "main", "index": 0 }]]
+    },
+    "Personal Data Valid?": {
+      "main": [
+        [{ "node": "Send Personal Data Error", "type": "main", "index": 0 }],
+        [{ "node": "Save Personal Data", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Personal Data": {
+      "main": [[{ "node": "Confirm Personal & Ask Goals", "type": "main", "index": 0 }]]
+    },
+    "Confirm Personal & Ask Goals": {
+      "main": [[{ "node": "Advance to goals", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Goals": {
+      "main": [[{ "node": "Goals Valid?", "type": "main", "index": 0 }]]
+    },
+    "Goals Valid?": {
+      "main": [
+        [{ "node": "Send Goals Error", "type": "main", "index": 0 }],
+        [{ "node": "Save Goal", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Goal": {
+      "main": [[{ "node": "Confirm Goal & Ask Experience", "type": "main", "index": 0 }]]
+    },
+    "Confirm Goal & Ask Experience": {
+      "main": [[{ "node": "Advance to experience", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Experience": {
+      "main": [[{ "node": "Experience Valid?", "type": "main", "index": 0 }]]
+    },
+    "Experience Valid?": {
+      "main": [
+        [{ "node": "Send Experience Error", "type": "main", "index": 0 }],
+        [{ "node": "Save Experience", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Experience": {
+      "main": [[{ "node": "Confirm Experience & Ask Schedule", "type": "main", "index": 0 }]]
+    },
+    "Confirm Experience & Ask Schedule": {
+      "main": [[{ "node": "Advance to schedule", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Schedule": {
+      "main": [[{ "node": "Schedule Phase?", "type": "main", "index": 0 }]]
+    },
+    "Schedule Phase?": {
+      "main": [
+        [{ "node": "Save Schedule", "type": "main", "index": 0 }],
+        [{ "node": "Send Schedule Prompt", "type": "main", "index": 0 }],
+        [{ "node": "Send Schedule Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Schedule": {
+      "main": [[{ "node": "Ask Equipment", "type": "main", "index": 0 }]]
+    },
+    "Ask Equipment": {
+      "main": [[{ "node": "Advance to equipment", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Equipment": {
+      "main": [[{ "node": "Equipment Phase?", "type": "main", "index": 0 }]]
+    },
+    "Equipment Phase?": {
+      "main": [
+        [{ "node": "Save Equipment", "type": "main", "index": 0 }],
+        [{ "node": "Send Equipment Prompt", "type": "main", "index": 0 }],
+        [{ "node": "Send Equipment Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Equipment": {
+      "main": [[{ "node": "Ask Nutrition", "type": "main", "index": 0 }]]
+    },
+    "Ask Nutrition": {
+      "main": [[{ "node": "Advance to nutrition", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Nutrition": {
+      "main": [[{ "node": "Nutrition Phase?", "type": "main", "index": 0 }]]
+    },
+    "Nutrition Phase?": {
+      "main": [
+        [{ "node": "Ask Lifestyle", "type": "main", "index": 0 }],
+        [{ "node": "Save Nutrition", "type": "main", "index": 0 }],
+        [{ "node": "Send Nutrition Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Nutrition": {
+      "main": [[{ "node": "Ask Lifestyle", "type": "main", "index": 0 }]]
+    },
+    "Ask Lifestyle": {
+      "main": [[{ "node": "Advance to lifestyle", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Lifestyle": {
+      "main": [[{ "node": "Lifestyle Phase?", "type": "main", "index": 0 }]]
+    },
+    "Lifestyle Phase?": {
+      "main": [
+        [{ "node": "Ask Limitations", "type": "main", "index": 0 }],
+        [{ "node": "Save Lifestyle", "type": "main", "index": 0 }],
+        [{ "node": "Send Lifestyle Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Lifestyle": {
+      "main": [[{ "node": "Ask Limitations", "type": "main", "index": 0 }]]
+    },
+    "Ask Limitations": {
+      "main": [[{ "node": "Advance to limitations", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Limitations": {
+      "main": [[{ "node": "Limitations Phase?", "type": "main", "index": 0 }]]
+    },
+    "Limitations Phase?": {
+      "main": [
+        [{ "node": "Advance to confirmation", "type": "main", "index": 0 }],
+        [{ "node": "Save Limitations", "type": "main", "index": 0 }],
+        [{ "node": "Send Limitations Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Limitations": {
+      "main": [[{ "node": "Advance to confirmation", "type": "main", "index": 0 }]]
+    },
+
+    "Fetch Profile for Confirmation": {
+      "main": [[{ "node": "Calculate TDEE and Macros", "type": "main", "index": 0 }]]
+    },
+    "Calculate TDEE and Macros": {
+      "main": [[{ "node": "Save Calculated Values", "type": "main", "index": 0 }]]
+    },
+    "Save Calculated Values": {
+      "main": [[{ "node": "Send Summary Card", "type": "main", "index": 0 }]]
+    },
+    "Send Summary Card": {
+      "main": [[{ "node": "Advance to confirmation step", "type": "main", "index": 0 }]]
+    },
+
+    "Handle Generate Program": {
+      "main": [[{ "node": "Mark Onboarding Complete", "type": "main", "index": 0 }]]
+    },
+    "Mark Onboarding Complete": {
+      "main": [[{ "node": "Send Generating Message", "type": "main", "index": 0 }]]
+    },
+    "Send Generating Message": {
+      "main": [[{ "node": "Trigger Program Generator", "type": "main", "index": 0 }]]
+    }
+  },
+
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "[Phase2-0] Error Trigger"
+  },
+  "staticData": null,
+  "tags": ["phase2", "bot", "onboarding"],
+  "triggerCount": 0,
+  "updatedAt": "2026-03-21T00:00:00.000Z",
+  "versionId": "1",
+  "active": false
+}

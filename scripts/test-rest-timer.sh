@@ -72,4 +72,12 @@ rm "$TMP_SQL"
 psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_indexes WHERE indexname='idx_rest_timers_active_per_user'" | grep -q 1 || { echo "FAIL: idx_rest_timers_active_per_user missing"; exit 1; }
 psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_indexes WHERE indexname='idx_rest_timers_due'" | grep -q 1 || { echo "FAIL: idx_rest_timers_due missing"; exit 1; }
 
+if psql "$DATABASE_URL" -tAc "SELECT 1 FROM pg_extension WHERE extname='pg_cron'" | grep -q 1; then
+  psql "$DATABASE_URL" -tAc "SELECT 1 FROM cron.job WHERE jobname='rest_timer_dispatcher'" | grep -q 1 || {
+    echo "FAIL: rest_timer_dispatcher cron job not registered"
+    exit 1
+  }
+  echo "PASS: cron.job rest_timer_dispatcher present"
+fi
+
 echo "PASS: rest_timers schema + indexes verified"

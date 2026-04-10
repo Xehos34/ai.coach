@@ -68,7 +68,17 @@ Plans:
   3. Rest timer is available between sets in the active workout session page
   4. After completing a session, estimated 1RM is calculated for logged lifts and stored as a strength benchmark
   5. Auto-progression recommends adjusted weight for the next session based on RPE trends from the last 3+ sessions
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — Test infrastructure (pin guard, quick/full aggregators, regex parser tests, SQL harness stubs)
+- [ ] 03-02-PLAN.md — Server primitives (migrations 006–010: rest_timers, current_exercise_id, get_recommended_weight, finalize_workout_session, pg_cron dispatcher + telegram-notify Edge Function)
+- [ ] 03-03-PLAN.md — Mini App scaffold (React 18 + Vite 5 + Tailwind 3 + sdk-react 2.0.25, auth bootstrap, ThemeBridge, router shell, tests)
+- [ ] 03-04-PLAN.md — Dashboard page (TGMA-02, shadcn primitives, useToday/useStreak hooks, START flow)
+- [ ] 03-05-PLAN.md — Active Workout page (WKCO-01/03/04/05/06/07 + TGMA-04, optimistic set logging, rest timer sheet, auto-progression pre-fill, finish flow with PR detection, Realtime subscription for coach swaps)
+- [ ] 03-06-PLAN.md — Exercise Library + Workout History pages (TGMA-03, TGMA-05, hybrid search, detail sheet with sparkline, reverse-chron history with PR badges, session detail drill-down)
+- [ ] 03-07-PLAN.md — n8n workflows (WKCO-02/04: set-log handler with regex + LLM fallback, coach-swap handler with MEDIUM-tier reasoning, phase2-message-router patch)
+- [ ] 03-08-PLAN.md — E2E verification + deployment (Playwright against mocks, deploy-phase-3.sh, manual verification checklist, human sign-off checkpoint)
 
 ### Phase 4: Nutrition, Progress, and Intelligence
 **Goal**: The daily feedback loop is complete — user can track meals, see macro progress, review weight and strength trends, receive weekly AI check-ins, and be reminded by automated n8n workflows
@@ -91,5 +101,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-03-20 |
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
-| 3. Mini App + Workout Loop | 0/TBD | Not started | - |
+| 3. Mini App + Workout Loop | 0/8 | Not started | - |
 | 4. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

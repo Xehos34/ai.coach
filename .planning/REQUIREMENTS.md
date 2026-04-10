@@ -39,10 +39,10 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **WKCO-01**: User can start today's workout session and receive exercise-by-exercise guidance with form cues and video demos
 - [ ] **WKCO-02**: User can log sets via natural language in Telegram ("80kg x 8 rpe 8") with regex parsing and AI fallback
 - [ ] **WKCO-03**: User can log sets via Mini App UI with weight, reps, and RPE fields
-- [ ] **WKCO-04**: System tracks RPE per set and per session with rolling averages
-- [ ] **WKCO-05**: Auto-progression logic adjusts weight recommendations based on RPE trends and performance
-- [ ] **WKCO-06**: Rest timer available during workout sessions in Mini App
-- [ ] **WKCO-07**: Estimated 1RM auto-calculated from logged sets using Epley formula and stored as strength benchmarks
+- [x] **WKCO-04**: System tracks RPE per set and per session with rolling averages
+- [x] **WKCO-05**: Auto-progression logic adjusts weight recommendations based on RPE trends and performance
+- [x] **WKCO-06**: Rest timer available during workout sessions in Mini App
+- [x] **WKCO-07**: Estimated 1RM auto-calculated from logged sets using Epley formula and stored as strength benchmarks
 
 ### Telegram Bot
 
@@ -166,10 +166,10 @@ Deferred to future release. Tracked but not in current roadmap.
 | WKCO-01 | Phase 3 | Pending |
 | WKCO-02 | Phase 3 | Pending |
 | WKCO-03 | Phase 3 | Pending |
-| WKCO-04 | Phase 3 | Pending |
-| WKCO-05 | Phase 3 | Pending |
-| WKCO-06 | Phase 3 | Pending |
-| WKCO-07 | Phase 3 | Pending |
+| WKCO-04 | Phase 3 | Complete |
+| WKCO-05 | Phase 3 | Complete |
+| WKCO-06 | Phase 3 | Complete |
+| WKCO-07 | Phase 3 | Complete |
 | TGMA-01 | Phase 3 | Pending |
 | TGMA-02 | Phase 3 | Pending |
 | TGMA-03 | Phase 3 | Pending |

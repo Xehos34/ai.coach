@@ -8,6 +8,14 @@ set -e
 
 echo "=== Phase 3 Quick Tests ==="
 
+run_npm() {
+  if [ -x /mnt/c/Windows/System32/cmd.exe ] && pwd -P | grep -q '^/mnt/c/'; then
+    /mnt/c/Windows/System32/cmd.exe /c npm.cmd "$@"
+  else
+    npm "$@"
+  fi
+}
+
 bash scripts/test-phase3-pins.sh && echo "[PASS] Phase 3 version pins" || {
   echo "[FAIL] Phase 3 version pins"
   exit 1
@@ -25,7 +33,7 @@ fi
 if [ -d mini-app ]; then
   (
     cd mini-app
-    npm run test -- --run
+    run_npm run test -- --run
   ) && echo "[PASS] Mini App unit tests" || {
     echo "[FAIL] Mini App unit tests"
     exit 1

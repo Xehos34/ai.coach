@@ -71,7 +71,7 @@ Plans:
 **Plans**: 8 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Test infrastructure (pin guard, quick/full aggregators, regex parser tests, SQL harness stubs)
+- [x] 03-01-PLAN.md — Test infrastructure (pin guard, quick/full aggregators, regex parser tests, SQL harness stubs)
 - [ ] 03-02-PLAN.md — Server primitives (migrations 006–010: rest_timers, current_exercise_id, get_recommended_weight, finalize_workout_session, pg_cron dispatcher + telegram-notify Edge Function)
 - [ ] 03-03-PLAN.md — Mini App scaffold (React 18 + Vite 5 + Tailwind 3 + sdk-react 2.0.25, auth bootstrap, ThemeBridge, router shell, tests)
 - [ ] 03-04-PLAN.md — Dashboard page (TGMA-02, shadcn primitives, useToday/useStreak hooks, START flow)

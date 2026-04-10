@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import ExerciseLibrary from './pages/ExerciseLibrary';
 import ActiveWorkout from './pages/ActiveWorkout';
 import WorkoutHistory from './pages/WorkoutHistory';
+import SessionDetail from './pages/SessionDetail';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
             <Route path="/exercises" element={<ExerciseLibrary />} />
             <Route path="/workout/:sessionId" element={<ActiveWorkout />} />
             <Route path="/history" element={<WorkoutHistory />} />
+            <Route path="/session/:sessionId" element={<SessionDetail />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <BottomTabs />

@@ -5,6 +5,7 @@ status: draft
 shadcn_initialized: false
 preset: defaults (neutral base, CSS variables, Lucide icons)
 created: 2026-04-10
+revised: 2026-04-10 (revision 1 — typography consolidation per checker feedback)
 ---
 
 # Phase 3 — UI Design Contract
@@ -82,22 +83,22 @@ No third-party registries for Phase 3. Registry safety gate not triggered.
 
 ## Typography
 
-System font stack. All sizes declared here use Tailwind's default type scale.
+System font stack. **Exactly 4 sizes and 2 weights** — no exceptions. Size distinctions for labels and sub-headings are carried by weight and letter-casing, not by adding new sizes.
 
 | Role | Size | Weight | Line Height | Usage |
 |------|------|--------|-------------|-------|
-| Display | 28px (`text-3xl`) | 700 (`font-bold`) | 1.2 (`leading-tight`) | Dashboard greeting ("Hi Pablo"), session-summary heading, empty-state titles |
-| Heading 1 | 24px (`text-2xl`) | 700 | 1.25 | Page titles (Exercise Library, Workout History, Active Session header) |
-| Heading 2 | 20px (`text-xl`) | 600 (`font-semibold`) | 1.3 | Exercise name on active workout card, "Today" card day-name ("Day 3: Push") |
-| Heading 3 | 17px (`text-[17px]`) | 600 | 1.35 | Exercise rows in session detail, section labels inside cards |
-| Body | 16px (`text-base`) | 400 (`font-normal`) | 1.5 (`leading-normal`) | Default paragraph text, form cue bullets, history row copy |
-| Label | 14px (`text-sm`) | 500 (`font-medium`) | 1.4 | Form field labels ("Weight", "Reps", "RPE"), tab labels, button text |
-| Caption | 12px (`text-xs`) | 400 | 1.4 | Ghost text ("Last: 80kg × 8 RPE 7"), auto-progression helper, metadata ("Week 2/4 · streak 5"), PR badge text |
-| Numeric | 32px (`text-[32px]`) | 700 | 1 | Weight value in stepper, rest-timer countdown — tabular-nums, `font-variant-numeric: tabular-nums` |
+| Display | 28px (`text-3xl`) | 700 (`font-bold`) | 1.2 (`leading-tight`) | Dashboard greeting ("Hi Pablo"), all page-level display headers, session-summary heading, empty-state titles, AND numeric weight display / rest-timer countdown (with `font-variant-numeric: tabular-nums`) |
+| Heading | 20px (`text-xl`) | 700 (`font-bold`) | 1.3 (`leading-snug`) | All section headings — page titles (Exercise Library, Workout History, Active Session), exercise name on active workout card, "Day 3: Push" on Today card, rest-day banner, pre-program states, empty-state sub-heads, drill-down sub-cards in history |
+| Body | 16px (`text-base`) | 400 (`font-normal`) | 1.5 (`leading-normal`) | Default paragraph text, form cue bullets, history row copy, sub-headings inside lists (distinguished from body by weight 700 when emphasis is needed), form labels ("Weight", "Reps", "RPE" — distinguished by `text-transform: uppercase` + `letter-spacing: 0.05em`), button text, tab labels, session elapsed time in header |
+| Caption | 12px (`text-xs`) | 400 (`font-normal`) | 1.4 (`leading-tight`) | Eyebrow labels ("TODAY"), ghost text ("Last: 80kg × 8 RPE 7"), auto-progression helper, metadata ("Week 2/4 · streak 5"), PR badge text, header position indicator ("Exercise 3/7"), any secondary metadata |
 
-**Exactly 4 weights allowed:** 400 (body), 500 (labels), 600 (sub-headings / emphasis), 700 (display / numeric). No italics. No underlines except for inline links (auto-progression "Why?"). No uppercase transforms.
+**Exactly 2 weights allowed:** **400** (`font-normal`) for body, labels, captions, hints, metadata; **700** (`font-bold`) for Display, Heading, numeric displays, emphasis spans within Body. No italics. No underlines except for inline links (auto-progression "Why?"). Uppercase is only applied to form labels and the "TODAY" eyebrow via CSS `text-transform`, not by adding a new size or weight.
 
-**Numeric display rule:** every weight, reps, RPE, volume, duration, and 1RM value uses `tabular-nums` so the stepper does not jitter when digits change.
+**Emphasis within Body:** use `font-bold` (700) on a `<strong>` or inline span — same size, different weight. Never introduce a fifth size for "slightly larger" text.
+
+**Numeric display rule:** every weight, reps, RPE, volume, duration, elapsed session time, and 1RM value uses `tabular-nums` (`font-variant-numeric: tabular-nums`) so digits do not jitter when they change. The weight stepper and rest-timer countdown use the Display size (28px / 700); inline numeric values in set rows use Body size (16px / 400 or 700 for emphasis).
+
+**Role mapping for legacy H1/H2/H3 references elsewhere in this spec:** all "H1", "H2", and "H3" labels in the layout sections below collapse to the single **Heading** token (20px / 700). Where the prior draft used "H3" for list sub-heads inside a dense layout, the executor uses Heading (20px / 700) or falls back to Body + 700 emphasis if vertical density requires it.
 
 ---
 
@@ -149,7 +150,7 @@ Telegram themeParams CSS variables drive the dominant and secondary palette. The
 **Contrast requirements (WCAG AA, mandatory):**
 
 - `#F97316` vs `#FFFFFF`: 2.96:1 — **FAILS** AA for body text. Text on orange fills MUST be the dark `#1F1300` (computed `color-mix` of orange with 80% black), which gives ≥ 4.5:1. Use the utility class `text-on-accent` mapped to `#1F1300`.
-- `#F97316` vs Telegram dark bg (`#17212B` typical): 4.97:1 — **PASSES** AA for large text, AA for 18pt+ body. Orange helper text (caption 12px) passes the 3:1 large-text threshold only when bold; Phase 3 helper text is 12px caption weight 500, which meets AA non-text UI contrast at 3:1 but NOT AA normal-text at 4.5:1. **Ruling:** The auto-progression helper is treated as non-essential metadata; the primary information (recommended weight) is in the numeric display using `--foreground`. If contrast audit fails, the planner must darken helper text to `#C2410C` on light themes.
+- `#F97316` vs Telegram dark bg (`#17212B` typical): 4.97:1 — **PASSES** AA for large text, AA for 18pt+ body. Orange helper text (Caption 12px) passes the 3:1 large-text threshold but NOT AA normal-text at 4.5:1. **Ruling:** The auto-progression helper is treated as non-essential metadata; the primary information (recommended weight) is in the Display numeric using `--foreground`. If contrast audit fails, the planner must darken helper text to `#C2410C` on light themes.
 - `#F97316` vs Telegram light bg (`#FFFFFF`): 2.96:1 — FAILS normal-text AA. The accent is used only as a fill (buttons, badges) never as standalone text on the light-theme page background. Helper text on light themes uses `#C2410C` (≥ 4.54:1 vs white).
 
 **Theme-aware override (required in `globals.css`):**
@@ -159,13 +160,39 @@ Telegram themeParams CSS variables drive the dominant and secondary palette. The
 .dark { --accent-helper-text: #F97316; } /* dark */
 ```
 
-The `ThemeBridge` component must toggle `.dark` on `<html>` based on `themeParams.bg_color` luminance (< 0.5 → dark).
+**ThemeBridge luminance detection (exact algorithm the executor must implement):**
+
+The `ThemeBridge` component toggles the `.dark` class on `<html>` based on the W3C relative luminance formula applied to `themeParams.bg_color`. The algorithm is:
+
+```ts
+function isDarkBackground(hex: string): boolean {
+  // 1. Parse hex to sRGB channels in [0, 1]
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+
+  // 2. Linearize each channel (sRGB → linear light)
+  const lin = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+
+  // 3. Apply W3C relative luminance formula:
+  //    L = 0.2126 * Rlin + 0.7152 * Glin + 0.0722 * Blin
+  const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+
+  // 4. Threshold < 0.5 → dark theme
+  return L < 0.5;
+}
+```
+
+Verified output: `#17212B` → L ≈ 0.014 → dark (`true`); `#FFFFFF` → L = 1.0 → light (`false`). The ThemeBridge adds/removes the `dark` class on `document.documentElement` whenever `themeParams.bg_color` changes.
 
 ---
 
 ## Pages & Layouts
 
 Phase 3 ships exactly 4 pages plus a shared shell. No other pages are in scope.
+
+> **Legacy label mapping:** Any "H1", "H2", or "H3" label in the ASCII diagrams below renders as the single **Heading** token (20px / 700). "Display" renders as Display (28px / 700). "Body" renders as Body (16px / 400). "Caption" renders as Caption (12px / 400). The executor must not introduce size variants.
 
 ### Shell
 
@@ -185,7 +212,7 @@ The Telegram `BackButton` (SDK) is shown on all pages except the Dashboard. Tapp
 │                              │
 │ ┌─ Card: Today ────────────┐ │
 │ │ Caption: "TODAY"         │ │
-│ │ H2:      "Day 3: Push"   │ │
+│ │ Heading: "Day 3: Push"   │ │
 │ │ Body:    "5 exercises"   │ │
 │ │ Body:    "~55 min"       │ │
 │ │                          │ │
@@ -199,11 +226,11 @@ The Telegram `BackButton` (SDK) is shown on all pages except the Dashboard. Tapp
 └──────────────────────────────┘
 ```
 
-**Rest day state:** Replace the Today card with a `--muted`-background card showing `🛌 Rest day` (H2) and `Next: tomorrow — Day 4 Legs` (Body). Below it, a text link "Log ad-hoc workout" (orange accent) opens an empty session.
+**Rest day state:** Replace the Today card with a `--muted`-background card showing `🛌 Rest day` (Heading) and `Next: tomorrow — Day 4 Legs` (Body). Below it, a text link "Log ad-hoc workout" (orange accent) opens an empty session.
 
-**Pre-program state (onboarding done, no program yet, generating):** Today card is replaced by a card with H2 "Building your program…", Body "This usually takes about 30 seconds", and an indeterminate `Progress` component. No CTA.
+**Pre-program state (onboarding done, no program yet, generating):** Today card is replaced by a card with Heading "Building your program…", Body "This usually takes about 30 seconds", and an indeterminate `Progress` component. No CTA.
 
-**Pre-program state (program ready, not acknowledged):** Today card shows H2 "Your program is ready", Body "4 weeks · Push/Pull/Legs", CTA "Review program" (accent) that deep-links into the bot.
+**Pre-program state (program ready, not acknowledged):** Today card shows Heading "Your program is ready", Body "4 weeks · Push/Pull/Legs", CTA "Review program" (accent) that deep-links into the bot.
 
 ### Page 2 — Exercise Library (TGMA-03)
 
@@ -211,24 +238,24 @@ The Telegram `BackButton` (SDK) is shown on all pages except the Dashboard. Tapp
 
 ```
 ┌────────────────────────────┐
-│ [thumb]  Barbell Bench     │
-│          Chest · Barbell   │
+│ [thumb]  Barbell Bench     │  <- exercise name: Body 16/700
+│          Chest · Barbell   │  <- meta: Caption 12/400
 │          ●●○ Intermediate  │
 └────────────────────────────┘
 ```
 
-64px thumbnail (YouTube poster), H3 exercise name, Caption muscle + equipment, 3-dot difficulty indicator. Tapping opens detail in a `Sheet` (slide up from bottom, 90% viewport height).
+64px thumbnail (YouTube poster), exercise name as Body with weight 700, Caption muscle + equipment, 3-dot difficulty indicator. Tapping opens detail in a `Sheet` (slide up from bottom, 90% viewport height).
 
-**Detail sheet.** Fullscreen video at top (tap to play via `react-lite-youtube-embed`), then H2 exercise name, Body form-cue bullets from `exercises.form_cues`, then a Separator, then H3 "Your history" with the last 3 sessions (compact table: date, best set, e1RM) and a tiny sparkline from Recharts if ≥ 3 sessions exist. No "add to session" button. A single close button (Lucide `X`) top-right and the Telegram `BackButton` both dismiss.
+**Detail sheet.** Fullscreen video at top (tap to play via `react-lite-youtube-embed`), then Heading exercise name, Body form-cue bullets from `exercises.form_cues`, then a Separator, then Heading "Your history" with the last 3 sessions (compact table: date, best set, e1RM) and a tiny sparkline from Recharts if ≥ 3 sessions exist. No "add to session" button. A single close button (Lucide `X`) top-right and the Telegram `BackButton` both dismiss.
 
-**Empty state.** When no search results: display Lucide `SearchX` icon (64px, `--muted-foreground`), H2 "No matches", Body "Try a different muscle group or clear filters."
+**Empty state.** When no search results: display Lucide `SearchX` icon (64px, `--muted-foreground`), Heading "No matches", Body "Try a different muscle group or clear filters."
 
 ### Page 3 — Active Workout (TGMA-04 / WKCO-01..06)
 
 **Header** (sticky top, `--card` bg, 64px tall):
 - Left: Lucide `X` (exits to Dashboard; session persists server-side)
 - Center: Caption "Exercise 3/7" (tabular-nums)
-- Right: Body "52:18" elapsed session time (tabular-nums)
+- Right: Body "52:18" elapsed session time (tabular-nums, 700 for emphasis)
 
 **Exercise card** (scrolls):
 
@@ -236,21 +263,24 @@ The Telegram `BackButton` (SDK) is shown on all pages except the Dashboard. Tapp
 ┌─ Card ──────────────────────┐
 │ [ YouTube thumbnail, 16:9 ] │  <- tap opens fullscreen player
 │                             │
-│ H2:    "Barbell Bench Press"│
-│ Body:  Form cue 1           │
-│ Body:  Form cue 2           │
-│ Body:  Form cue 3           │
+│ Heading: "Barbell Bench Press"│
+│ Body:    Form cue 1         │
+│ Body:    Form cue 2         │
+│ Body:    Form cue 3         │
 │                             │
 │ ─── Sets ───                │
 │                             │
 │ Set 1  ●  80kg × 8 RPE 8   │  <- logged, dimmed, check icon
 │ Set 2  ●  80kg × 8 RPE 8   │
 │ Set 3  ○  [current set row] │  <- highlighted, orange left border
-│   Weight   [ − ] 82.5 [ + ] │
+│   Body(uppercase): WEIGHT   │
+│   Display: [ − ] 82.5 [ + ] │  <- 28px tabular-nums
 │   Caption: "+2.5kg · RPE trending down"  <- accent helper
 │   Caption: "Last: 80kg × 8 RPE 7"        <- muted ghost text
-│   Reps     [ − ]  8  [ + ]  │
-│   RPE      [6][7][8][9][10] │  <- 5 buttons, 48×44 each
+│   Body(uppercase): REPS     │
+│   Display: [ − ]  8  [ + ]  │
+│   Body(uppercase): RPE      │
+│   Body:    [6][7][8][9][10] │  <- 5 buttons, 48×44 each
 │                             │
 │   [     Log set     ]       │  <- 48px accent primary CTA
 │                             │
@@ -264,9 +294,9 @@ The Telegram `BackButton` (SDK) is shown on all pages except the Dashboard. Tapp
 
 ```
 ┌─────────────────────────────┐
-│     Rest                    │
+│ Heading: "Rest"             │
 │                             │
-│        01:23                │  <- Numeric 32px tabular-nums
+│ Display: 01:23              │  <- 28px tabular-nums
 │                             │
 │ [====================  ]    │  <- Progress bar, accent fill
 │                             │
@@ -286,15 +316,15 @@ List of completed sessions, newest first. Each row is a full-width `Card`:
 
 ```
 ┌─────────────────────────────┐
-│ H3:  Mar 28 · Day 3 Push    │
-│ Body: 52 min · 8.2t volume  │
+│ Body(700): Mar 28 · Day 3 Push │
+│ Caption:   52 min · 8.2t volume │
 │ [ 🏆 New bench PR ]         │  <- Badge, accent bg, dark text
 └─────────────────────────────┘
 ```
 
-Tapping opens session detail (full page): H1 date + day name, caption duration and volume, then each exercise as a sub-card with H3 name, table of sets (weight × reps RPE), e1RM computed for that session. Any exercise with a PR has an orange left border and a `TrendingUp` icon next to its name.
+Tapping opens session detail (full page): Display date + day name, Caption duration and volume, then each exercise as a sub-card with Heading name, table of sets (weight × reps RPE in Body, values in tabular-nums), e1RM computed for that session. Any exercise with a PR has an orange left border and a `TrendingUp` icon next to its name.
 
-**Empty state.** Lucide `History` icon (64px muted), H2 "No workouts yet", Body "Finish your first session to see it here."
+**Empty state.** Lucide `History` icon (64px muted), Heading "No workouts yet", Body "Finish your first session to see it here."
 
 ---
 
@@ -321,7 +351,7 @@ Tapping opens session detail (full page): H1 date + day name, caption duration a
 | Surface | Loading | Empty | Error |
 |---------|---------|-------|-------|
 | Dashboard | `Skeleton` mimicking Today card (rounded rect, 160px tall) | See pre-program / rest-day state | Banner: "Couldn't load today's workout. [Retry]" (body text, no emoji) |
-| Exercise library list | 6× `Skeleton` rows (64px) | H2 "No matches" + Body "Try a different muscle group or clear filters." | Toast: "Search failed. Tap retry." with a retry action |
+| Exercise library list | 6× `Skeleton` rows (64px) | Heading "No matches" + Body "Try a different muscle group or clear filters." | Toast: "Search failed. Tap retry." with a retry action |
 | Active workout exercise card | `Skeleton` for video + title + one set row | N/A — a session in progress always has at least one prescribed exercise | Card with destructive-tint border: "Couldn't load this exercise. [Retry] [Back to dashboard]" |
 | Rest timer | N/A (client computed) | N/A | If server write fails, timer still runs client-side; banner above sheet: "Couldn't sync timer — it will still notify you." |
 | Workout history list | 4× `Skeleton` rows (80px) | See empty state in Page 4 | Banner: "Couldn't load history. [Retry]" |
@@ -335,7 +365,7 @@ Primary path: `window.Telegram.WebApp.showConfirm("Your logged sets will be lost
 
 Fallback (when `window.Telegram?.WebApp?.showConfirm` is undefined — defensive only; should never fire inside Telegram): shadcn `Dialog` with:
 
-- Title (Heading 2): `Discard session?`
+- Title (Heading): `Discard session?`
 - Body: `Your logged sets will be lost. This can't be undone.`
 - Cancel button: `Keep session` (secondary)
 - Confirm button: `Discard` (destructive fill `#DC2626`)
@@ -363,17 +393,17 @@ All via `@telegram-apps/sdk-react` `hapticFeedback`:
 |---------|------|
 | Dashboard greeting (Display) | `Hi {first_name}` |
 | Dashboard Today card eyebrow | `TODAY` (uppercase in source — rendered via CSS `text-transform: uppercase`, letter-spacing 0.05em, Caption size) |
-| Dashboard primary CTA | `START ▶` (inline Lucide `Play` icon on the left at 20px, label "Start" at Label weight 600; stroked "▶" glyph allowed in source) |
+| Dashboard primary CTA | `START ▶` (inline Lucide `Play` icon on the left at 20px, label "Start" at Body weight 700; stroked "▶" glyph allowed in source) |
 | Dashboard metadata line | `Last: {day_name}` · `Week {n}/{total} · 🔥 {streak}` |
 | Dashboard secondary pills | `Exercises` · `History` (Lucide `Dumbbell` and `History` icons at 16px, 8px gap before label) |
 | Rest day banner | `🛌 Rest day` + Body `Next: tomorrow — {next_day_name}` + text link `Log ad-hoc workout` |
-| Pre-program generating | H2 `Building your program…` + Body `This usually takes about 30 seconds` |
-| Pre-program ready | H2 `Your program is ready` + Body `{weeks} weeks · {split}` + CTA `Review program` |
+| Pre-program generating | Heading `Building your program…` + Body `This usually takes about 30 seconds` |
+| Pre-program ready | Heading `Your program is ready` + Body `{weeks} weeks · {split}` + CTA `Review program` |
 | Exercise library search placeholder | `Search exercises…` |
-| Exercise library empty | H2 `No matches` + Body `Try a different muscle group or clear filters.` |
+| Exercise library empty | Heading `No matches` + Body `Try a different muscle group or clear filters.` |
 | Active workout header position | `Exercise {n}/{total}` |
 | Set row logged format | `{weight}kg × {reps} RPE {rpe}` |
-| Ghost text (previous performance) | `Last: {weight}kg × {reps} RPE {rpe}` (muted, caption size) |
+| Ghost text (previous performance) | `Last: {weight}kg × {reps} RPE {rpe}` (muted, Caption size) |
 | Auto-progression helper (up) | `+{delta}kg · RPE trending down` |
 | Auto-progression helper (flat) | `Hold · RPE on target` |
 | Auto-progression helper (down) | `−{delta}kg · RPE trending up` |
@@ -390,15 +420,15 @@ All via `@telegram-apps/sdk-react` `hapticFeedback`:
 | Skip exercise confirm body | `It won't count against your progression.` |
 | Discard session confirm title | `Discard session?` |
 | Discard session confirm body | `Your logged sets will be lost. This can't be undone.` |
-| Cross-day resume prompt | H2 `Unfinished session from {relative_date}` + Body `You logged {n} sets. Resume or discard?` + buttons `Resume` (primary accent) / `Discard` (destructive) |
-| Workout history empty | H2 `No workouts yet` + Body `Finish your first session to see it here.` |
+| Cross-day resume prompt | Heading `Unfinished session from {relative_date}` + Body `You logged {n} sets. Resume or discard?` + buttons `Resume` (primary accent) / `Discard` (destructive) |
+| Workout history empty | Heading `No workouts yet` + Body `Finish your first session to see it here.` |
 | History row format | `{date} · Day {n} {split} — {duration} min · {volume}t` |
 | PR badge | `🏆 New {exercise} PR` |
 | Session summary banner (on finish) | `Workout complete` + Body `{n}/{total} exercises · {duration} · {volume}t total volume` |
-| Session summary PR section heading | `Personal records` (H3) |
-| Session detail exercise heading | `{exercise_name}` (H3) |
+| Session summary PR section heading | `Personal records` (Heading) |
+| Session detail exercise heading | `{exercise_name}` (Heading) |
 | Generic retry banner | `Couldn't load {thing}. [Retry]` |
-| Generic error toast | `Something broke. Tap to retry.` |
+| Generic error toast | `Action failed. Tap to retry.` |
 | Offline toast | `You're offline. Changes will sync when you reconnect.` |
 
 **Tone rules (carry-over from Phase 2, enforced by checker):**
@@ -441,7 +471,7 @@ Mandatory patterns for Mini App compatibility.
 | Concern | Rule |
 |---------|------|
 | Auth | Bootstrap calls `retrieveLaunchParams()`, POSTs `initDataRaw` to `validate-telegram` Edge Function, receives JWT, initializes `supabase-js` with it. No custom auth logic. |
-| Theme bridge | `ThemeBridge` component subscribes to `themeParams` via `useSignal`, writes the 7 Telegram CSS vars to `document.documentElement`, toggles `.dark` class based on bg luminance. Mounts at the root of `<App>` before any page renders. |
+| Theme bridge | `ThemeBridge` component subscribes to `themeParams` via `useSignal`, writes the 7 Telegram CSS vars to `document.documentElement`, toggles `.dark` class based on the W3C relative-luminance algorithm documented in the Color section (threshold < 0.5 → dark). Mounts at the root of `<App>` before any page renders. |
 | Viewport | `useSignal(viewport.height)` — pages use `height: var(--tg-viewport-stable-height)` not `100vh`, to account for Telegram's expanding bottom bar. |
 | Vertical swipes | Call `WebApp.disableVerticalSwipes()` on active workout page mount — prevents Telegram from collapsing the Mini App when the user swipes up to scroll the set list. Re-enable on unmount. |
 | Back button | On every page except Dashboard, `backButton.show()` on mount, `backButton.hide()` on unmount. `onClick` pops the navigation stack. |
@@ -480,6 +510,15 @@ No third-party registries declared for Phase 3. Safety vetting gate not triggere
 
 ---
 
+## Revision Log
+
+| Rev | Date | Change | Driver |
+|-----|------|--------|--------|
+| 0 | 2026-04-10 | Initial draft | gsd-ui-researcher |
+| 1 | 2026-04-10 | Typography consolidated from 8 sizes / 4 weights → 4 sizes / 2 weights. Copy fix: generic error toast "Something broke" → "Action failed". Color: added W3C relative-luminance algorithm with linearized sRGB formula for ThemeBridge. Layout ASCII diagrams relabeled to use Display / Heading / Body / Caption tokens only. | gsd-ui-checker (Dimension 4 BLOCK) |
+
+---
+
 ## Decision Sources
 
 | Section | Source |
@@ -493,8 +532,9 @@ No third-party registries declared for Phase 3. Safety vetting gate not triggere
 | Swap flow routed through bot | 03-CONTEXT.md `<decisions>` (user) |
 | Bot tone / functional emoji only | 02-CONTEXT.md `<decisions>` (carried forward) |
 | Stack: React 18 + Vite 5.x, Lucide, @telegram-apps/sdk-react, Zustand + React Query, Recharts | STACK.md |
-| shadcn with defaults, neutral base | User (current session) |
-| Accent `#F97316`, Telegram themeParams binding | User (current session) |
-| System font stack, Tailwind type scale | User (current session) |
-| Destructive confirm via `showConfirm` with Dialog fallback | User (current session) |
-| Icon inventory | User (current session) |
+| shadcn with defaults, neutral base | User (rev 0) |
+| Accent `#F97316`, Telegram themeParams binding | User (rev 0) |
+| System font stack, Tailwind type scale | User (rev 0) |
+| Destructive confirm via `showConfirm` with Dialog fallback | User (rev 0) |
+| Icon inventory | User (rev 0) |
+| Typography 4 sizes / 2 weights, toast copy fix, luminance formula | gsd-ui-checker (rev 1) |

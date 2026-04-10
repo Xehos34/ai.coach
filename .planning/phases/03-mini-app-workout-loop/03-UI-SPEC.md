@@ -1,11 +1,12 @@
 ---
 phase: 3
 slug: mini-app-workout-loop
-status: draft
+status: approved
 shadcn_initialized: false
 preset: defaults (neutral base, CSS variables, Lucide icons)
 created: 2026-04-10
 revised: 2026-04-10 (revision 1 — typography consolidation per checker feedback)
+reviewed_at: 2026-04-10
 ---
 
 # Phase 3 — UI Design Contract

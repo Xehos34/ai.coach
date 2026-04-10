@@ -1,0 +1,604 @@
+{
+  "name": "phase3-set-log-handler",
+  "notes": "Sub-workflow: natural-language set logging. Called by phase2-message-router when intent=set_log. Accepts {telegram_user_id, user_id, chat_id, message_text, bot_token}. Regex fast-path -> LLM fallback -> DB insert -> rest timer -> silent Telegram reply.",
+  "nodes": [
+    {
+      "id": "node-trigger",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "parameters": {}
+    },
+    {
+      "id": "node-regex-parser",
+      "name": "Regex Fast-Path Parser",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Regex patterns verbatim from scripts/test-nl-set-parse.js\nconst RE_KG_X_REPS_RPE = /^(\\d+(?:\\.\\d+)?)\\s*kg\\s*[x*\\xd7]\\s*(\\d+)\\s*(?:reps?\\s*)?(?:rpe|@)\\s*(\\d+(?:\\.\\d+)?)$/i;\nconst RE_SPACE = /^(\\d+(?:\\.\\d+)?)\\s+(\\d+)\\s+(\\d+(?:\\.\\d+)?)$/;\nconst RE_VERBOSE = /^(\\d+(?:\\.\\d+)?)\\s*kg\\s*(\\d+)\\s*reps?\\s*(\\d+(?:\\.\\d+)?)\\s*rpe$/i;\n\nconst items = $input.all();\nconst messageText = items[0].json.message_text || '';\n\nlet m = messageText.match(RE_KG_X_REPS_RPE)\n       || messageText.match(RE_SPACE)\n       || messageText.match(RE_VERBOSE);\n\nif (m) {\n  const weight_kg = parseFloat(m[1]);\n  const reps = parseInt(m[2], 10);\n  const rpe = m[3] != null ? parseFloat(m[3]) : null;\n  items[0].json = { ...items[0].json, parsed: { weight_kg, reps, rpe }, mode: 'regex' };\n} else {\n  items[0].json = { ...items[0].json, parsed: null, mode: 'regex_miss' };\n}\n\nreturn items;"
+      }
+    },
+    {
+      "id": "node-regex-matched",
+      "name": "Regex Matched?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-regex-hit",
+              "leftValue": "={{ $json.mode }}",
+              "rightValue": "regex",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-regex-bounds",
+      "name": "Regex Bounds Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 160],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst parsed = items[0].json.parsed;\nlet next = 'ok';\n\nif (!parsed) {\n  next = 'bounds';\n} else {\n  const { weight_kg, reps, rpe } = parsed;\n  if (weight_kg <= 0 || weight_kg > 500) next = 'bounds';\n  else if (reps <= 0 || reps > 100) next = 'bounds';\n  else if (rpe !== null && (rpe < 1 || rpe > 10)) next = 'bounds';\n}\n\nitems[0].json = { ...items[0].json, next };\nreturn items;"
+      }
+    },
+    {
+      "id": "node-llm-fallback",
+      "name": "OpenRouter EASY Fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 440],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $env.OPENROUTER_MODEL_EASY || 'google/gemini-flash-1.5-8b' }}\",\n  \"temperature\": 0.1,\n  \"max_tokens\": 100,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"Extract weight (kg), reps, and RPE from the user's fitness log message. Return ONLY valid JSON: {\\\"weight_kg\\\": number, \\\"reps\\\": number, \\\"rpe\\\": number | null}. If you can't extract values confidently, return {\\\"error\\\": \\\"clarify\\\"}.\"},\n    {\"role\": \"user\", \"content\": \"{{ $('Execute Workflow Trigger').item.json.message_text }}\"}\n  ]\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-parse-llm",
+      "name": "Parse LLM Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 440],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst response = items[0].json;\nconst content = (response.choices && response.choices[0] && response.choices[0].message && response.choices[0].message.content) || '{\"error\":\"clarify\"}';\n\nlet parsed = null;\nlet next = 'ok';\n\ntry {\n  const data = JSON.parse(content);\n  if (data.error === 'clarify') {\n    next = 'clarify';\n  } else {\n    const weight_kg = parseFloat(data.weight_kg);\n    const reps = parseInt(data.reps, 10);\n    const rpe = data.rpe !== null && data.rpe !== undefined ? parseFloat(data.rpe) : null;\n\n    if (isNaN(weight_kg) || isNaN(reps)) {\n      next = 'clarify';\n    } else if (weight_kg <= 0 || weight_kg > 500) {\n      next = 'bounds';\n    } else if (reps <= 0 || reps > 100) {\n      next = 'bounds';\n    } else if (rpe !== null && (rpe < 1 || rpe > 10)) {\n      next = 'bounds';\n    } else {\n      parsed = { weight_kg, reps, rpe };\n    }\n  }\n} catch (e) {\n  next = 'clarify';\n}\n\nconst trigger = $('Execute Workflow Trigger').first().json;\nitems[0].json = { ...trigger, parsed, next, mode: 'llm' };\nreturn items;"
+      }
+    },
+    {
+      "id": "node-merge",
+      "name": "Merge Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1340, 300],
+      "parameters": {
+        "mode": "chooseBranch",
+        "chooseBranchMode": "waitForAll",
+        "output": "all"
+      }
+    },
+    {
+      "id": "node-next-decision",
+      "name": "Next Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [1560, 300],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "cond-ok",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "ok",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "cond-clarify",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "clarify",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "cond-bounds",
+                    "leftValue": "={{ $json.next }}",
+                    "rightValue": "bounds",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 2
+            }
+          ]
+        },
+        "fallbackOutput": 1
+      }
+    },
+    {
+      "id": "node-resolve-session",
+      "name": "Resolve Active Session",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1780, 160],
+      "parameters": {
+        "operation": "select",
+        "query": "SELECT ws.id as session_id, ws.current_exercise_id,\n  COALESCE(\n    ws.current_exercise_id,\n    (SELECT we2.id FROM workout_exercises we2\n     WHERE we2.session_id = ws.id AND we2.is_completed = false\n     ORDER BY we2.order_in_session LIMIT 1)\n  ) as workout_exercise_id,\n  (SELECT rest_seconds FROM workout_exercises WHERE id = COALESCE(\n    ws.current_exercise_id,\n    (SELECT we2.id FROM workout_exercises we2\n     WHERE we2.session_id = ws.id AND we2.is_completed = false\n     ORDER BY we2.order_in_session LIMIT 1)\n  )) as rest_seconds\nFROM workout_sessions ws\nWHERE ws.user_id = $1 AND ws.status = 'in_progress'\nORDER BY ws.started_at DESC\nLIMIT 1;",
+        "additionalFields": {
+          "queryParams": "={{ [$json.user_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-session-found",
+      "name": "Session Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2000, 160],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-session",
+              "leftValue": "={{ $json.session_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-next-set",
+      "name": "Next Set Number",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2220, 80],
+      "parameters": {
+        "operation": "select",
+        "query": "SELECT COALESCE(MAX(set_number), 0) + 1 as next_set\nFROM workout_sets\nWHERE workout_exercise_id = $1;",
+        "additionalFields": {
+          "queryParams": "={{ [$json.workout_exercise_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-insert-set",
+      "name": "Insert workout_sets",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2440, 80],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO workout_sets\n  (workout_exercise_id, user_id, set_number, weight_kg, reps, rpe, set_type, completed, skipped)\nVALUES ($1, $2, $3, $4, $5, $6, 'working', true, false)\nRETURNING id;",
+        "additionalFields": {
+          "queryParams": "={{ [\n  $('Resolve Active Session').first().json.workout_exercise_id,\n  $('Execute Workflow Trigger').first().json.user_id,\n  $('Next Set Number').first().json.next_set,\n  $('Merge Paths').first().json.parsed.weight_kg,\n  $('Merge Paths').first().json.parsed.reps,\n  $('Merge Paths').first().json.parsed.rpe\n] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-rest-timer",
+      "name": "Dispatch Rest Timer",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2660, 80],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE rest_timers SET skipped_at = NOW()\n  WHERE user_id = $1 AND notified_at IS NULL AND skipped_at IS NULL;\nINSERT INTO rest_timers (user_id, session_id, workout_exercise_id, set_number, expires_at, rest_seconds)\nVALUES ($1, $2, $3, $4, NOW() + ($5 || ' seconds')::interval, $5);",
+        "additionalFields": {
+          "queryParams": "={{ [\n  $('Execute Workflow Trigger').first().json.user_id,\n  $('Resolve Active Session').first().json.session_id,\n  $('Resolve Active Session').first().json.workout_exercise_id,\n  $('Next Set Number').first().json.next_set,\n  $('Resolve Active Session').first().json.rest_seconds || 90\n] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-reply-success",
+      "name": "Reply Success",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2880, 80],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"\\u2713 Logged: {{ $('Merge Paths').first().json.parsed.weight_kg }}kg \\u00d7 {{ $('Merge Paths').first().json.parsed.reps }}{{ $('Merge Paths').first().json.parsed.rpe !== null ? ' @ RPE ' + $('Merge Paths').first().json.parsed.rpe : '' }}\",\n  \"disable_notification\": true\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-reply-clarify",
+      "name": "Reply Clarify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 420],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"What exercise? Reply with exercise name or /cancel\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-reply-bounds",
+      "name": "Reply Bounds Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 560],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"Values out of range \\u2014 weight \\u2264 500, reps \\u2264 100, RPE 1\\u201310\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-reply-no-session",
+      "name": "Reply No Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2220, 260],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"No active workout \\u2014 tap the Mini App button to start\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Regex Fast-Path Parser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regex Fast-Path Parser": {
+      "main": [
+        [
+          {
+            "node": "Regex Matched?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regex Matched?": {
+      "main": [
+        [
+          {
+            "node": "Regex Bounds Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OpenRouter EASY Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regex Bounds Check": {
+      "main": [
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter EASY Fallback": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM Response": {
+      "main": [
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Paths": {
+      "main": [
+        [
+          {
+            "node": "Next Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next Decision": {
+      "main": [
+        [
+          {
+            "node": "Resolve Active Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Clarify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply Bounds Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Active Session": {
+      "main": [
+        [
+          {
+            "node": "Session Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session Found?": {
+      "main": [
+        [
+          {
+            "node": "Next Set Number",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply No Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next Set Number": {
+      "main": [
+        [
+          {
+            "node": "Insert workout_sets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert workout_sets": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Rest Timer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Rest Timer": {
+      "main": [
+        [
+          {
+            "node": "Reply Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "phase3-01"
+}

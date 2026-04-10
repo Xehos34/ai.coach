@@ -1,0 +1,401 @@
+{
+  "name": "phase3-coach-swap-handler",
+  "notes": "Sub-workflow: coach-mediated exercise substitution. Called by phase2-message-router when intent=coach_swap. Accepts {telegram_user_id, user_id, chat_id, message_text, bot_token}. Resolves active session -> MEDIUM-tier LLM picks substitute -> validates via hybrid_exercise_search -> UPDATE workout_exercises -> Telegram reply. Mini App Realtime subscription picks up the UPDATE automatically.",
+  "nodes": [
+    {
+      "id": "node-trigger",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300],
+      "parameters": {}
+    },
+    {
+      "id": "node-resolve-session",
+      "name": "Resolve Session",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [460, 300],
+      "parameters": {
+        "operation": "select",
+        "query": "SELECT ws.id as session_id, we.id as workout_exercise_id,\n  e.id as exercise_id, e.name, e.muscle_group_primary,\n  e.equipment_required, e.form_cues, we.order_in_session\nFROM workout_sessions ws\nJOIN workout_exercises we ON we.id = COALESCE(\n  ws.current_exercise_id,\n  (SELECT we2.id FROM workout_exercises we2\n   WHERE we2.session_id = ws.id AND we2.is_completed = false\n   ORDER BY we2.order_in_session LIMIT 1)\n)\nJOIN exercises e ON e.id = we.exercise_id\nWHERE ws.user_id = $1 AND ws.status = 'in_progress'\nLIMIT 1;",
+        "additionalFields": {
+          "queryParams": "={{ [$json.user_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-session-found",
+      "name": "Session Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-session",
+              "leftValue": "={{ $json.session_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-coach-reasoning",
+      "name": "Coach Reasoning MEDIUM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 180],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $env.OPENROUTER_MODEL_MEDIUM || 'anthropic/claude-3-5-haiku' }}\",\n  \"temperature\": 0.3,\n  \"max_tokens\": 200,\n  \"response_format\": { \"type\": \"json_object\" },\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are a strength coach helping mid-workout. Suggest ONE substitute exercise that trains the same primary muscle group with the equipment the user indicates. Return ONLY JSON: {\\\"substitute_name\\\": string, \\\"reason\\\": string}\"},\n    {\"role\": \"user\", \"content\": \"Currently performing: {{ $('Resolve Session').first().json.name }} ({{ $('Resolve Session').first().json.muscle_group_primary }}, equipment: {{ JSON.stringify($('Resolve Session').first().json.equipment_required) }}). User says: {{ $('Execute Workflow Trigger').first().json.message_text }}\"}\n  ]\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-parse-llm",
+      "name": "Parse LLM JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 180],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nconst response = items[0].json;\nconst content = (response.choices && response.choices[0] && response.choices[0].message && response.choices[0].message.content) || '{}';\n\nlet substitute_name = null;\nlet reason = null;\nlet next = 'ok';\n\ntry {\n  const data = JSON.parse(content);\n  substitute_name = (data.substitute_name || '').trim();\n  reason = (data.reason || '').trim();\n  if (!substitute_name) next = 'llm_error';\n} catch (e) {\n  next = 'llm_error';\n}\n\nconst trigger = $('Execute Workflow Trigger').first().json;\nconst session = $('Resolve Session').first().json;\nitems[0].json = { ...trigger, ...session, substitute_name, reason, next };\nreturn items;"
+      }
+    },
+    {
+      "id": "node-validate-substitute",
+      "name": "Validate via hybrid_exercise_search",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1340, 180],
+      "parameters": {
+        "operation": "select",
+        "query": "WITH candidates AS (\n  SELECT id, name, muscle_group_primary\n  FROM hybrid_exercise_search(\n    (SELECT ARRAY(SELECT 0.0::real FROM generate_series(1, 1536)))::vector,\n    $1::text,\n    0.3::float,\n    10,\n    0.7::float,\n    0.3::float\n  )\n)\nSELECT id, name FROM candidates\nWHERE muscle_group_primary = $2\nLIMIT 1;",
+        "additionalFields": {
+          "queryParams": "={{ [$json.substitute_name, $json.muscle_group_primary] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-substitute-found",
+      "name": "Substitute Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1560, 180],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-sub",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-update-exercise",
+      "name": "Update workout_exercises",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1780, 80],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE workout_exercises SET exercise_id = $1 WHERE id = $2 RETURNING id;",
+        "additionalFields": {
+          "queryParams": "={{ [$('Validate via hybrid_exercise_search').first().json.id, $('Parse LLM JSON').first().json.workout_exercise_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-fetch-new-name",
+      "name": "Fetch New Name",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [2000, 80],
+      "parameters": {
+        "operation": "select",
+        "query": "SELECT name FROM exercises WHERE id = $1;",
+        "additionalFields": {
+          "queryParams": "={{ [$('Validate via hybrid_exercise_search').first().json.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "name": "Supabase Postgres"
+        }
+      }
+    },
+    {
+      "id": "node-reply-swap-success",
+      "name": "Reply Swap Success",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2220, 80],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"Swapped to {{ $('Fetch New Name').first().json.name }}. {{ $('Parse LLM JSON').first().json.reason }}\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-reply-no-session",
+      "name": "Reply No Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 420],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"No active workout \\u2014 tap the Mini App button to start\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-reply-no-match",
+      "name": "Reply No Substitute Match",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1780, 280],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $('Execute Workflow Trigger').first().json.bot_token }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $('Execute Workflow Trigger').first().json.chat_id }},\n  \"text\": \"Couldn't find a good substitute \\u2014 try more specific equipment\"\n}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Resolve Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Session": {
+      "main": [
+        [
+          {
+            "node": "Session Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session Found?": {
+      "main": [
+        [
+          {
+            "node": "Coach Reasoning MEDIUM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply No Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coach Reasoning MEDIUM": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "Validate via hybrid_exercise_search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate via hybrid_exercise_search": {
+      "main": [
+        [
+          {
+            "node": "Substitute Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Substitute Found?": {
+      "main": [
+        [
+          {
+            "node": "Update workout_exercises",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply No Substitute Match",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update workout_exercises": {
+      "main": [
+        [
+          {
+            "node": "Fetch New Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch New Name": {
+      "main": [
+        [
+          {
+            "node": "Reply Swap Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "phase3-01"
+}

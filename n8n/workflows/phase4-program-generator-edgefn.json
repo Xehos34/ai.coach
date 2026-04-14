@@ -41,7 +41,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"profile_id\": \"{{ $json.profile_id || $json.profileId }}\",\n  \"telegram_chat_id\": \"{{ $json.telegram_chat_id || $json.chatId }}\"\n}",
+        "jsonBody": "={\n  \"profile_id\": \"{{ $json.profile_id || $json.profileId }}\",\n  \"user_id\": \"{{ $json.user_id || $json.userId }}\",\n  \"telegram_chat_id\": \"{{ $json.telegram_chat_id || $json.chatId }}\"\n}",
         "options": {
           "timeout": 45000,
           "response": {

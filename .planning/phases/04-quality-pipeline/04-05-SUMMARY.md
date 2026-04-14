@@ -183,3 +183,49 @@ None. All new surface reuses the existing trust boundaries:
 - `scripts/smoke-pablo-generate.sh` — FOUND (chmod +x applied)
 - Router edit: `"[Phase4] Program Generator (Edge Fn Wrapper)"` present at Execute Program Generator node — VERIFIED
 - Commits `d7a34cb`, `73c12df` — present in `git log`
+
+---
+
+## Live deployment (2026-04-15)
+
+Cutover executed directly against the self-hosted Supabase + n8n on molbot.
+
+### Edge Function
+- Deployed `generate-program` to `/opt/supabase/volumes/functions/generate-program/` on molbot
+- Container restarted: `supabase-edge-functions-1`
+- Entry split: `index.ts` (prod bootstrap with `Deno.serve`) + `handler.ts` (testable `handleRequest`) — self-hosted edge-runtime requires `Deno.serve` at top level of `index.ts`, not gated by `import.meta.main`
+- `.test.ts` files pruned from deploy dir
+
+### Handler change (committed to repo)
+- Dual-auth added to `handleRequest`: accepts either a user JWT or the service_role token. For service_role calls, `user_id` is optional — if absent, it's derived from `user_profiles.user_id` by `profile_id`
+- Reason: n8n wrapper calls with service_role bearer; prior behavior rejected this as `invalid_token`
+- Body now supports optional `user_id` field (wrapper forwards it when available)
+- 10 index.test.ts cases still green; full suite 131/0
+
+### n8n
+- Created wrapper workflow `nbTVApeXfEa1VTe9` — `[Phase4] Program Generator (Edge Fn Wrapper)` (inactive)
+- Updated router `jqG9WCIrYqk9U1gm` — `Execute Program Generator` node repointed from `[Phase2-3] Program Generator` → wrapper (by id `nbTVApeXfEa1VTe9`, mode `list`). Router remains inactive (was already inactive before cutover — no change to bot traffic)
+- Archived old generator `7kolITvyVvrTN9UO` — deactivated + renamed to `_archived_[Phase2-3] Program Generator`
+
+### Live smoke test — PASSED
+Two successful generations against Pablo's real profile (`d0ceef67-9443-4209-a577-e00995424c65`):
+
+| Program ID | Gates | Sessions | Exercises | Rubric ms |
+|-----------|-------|----------|-----------|-----------|
+| `c4052206-...` | 14/14 | 24 | 75 | 11 390 |
+| `1380d721-...` | 14/14 | 24 | 75 | 29 214 |
+
+Active program in DB: `1380d721-1e64-44dd-a443-cf95b9624ff0` (first one archived).
+
+Program shape: `build_muscle upper_lower 6wk`, 6 weeks × 4 sessions × ~3 exercises per session, real FK `exercise_id` from whitelist-sourced picker, all 14 hard gates passing.
+
+### Remaining manual steps
+- Activate `[Phase4] Program Generator (Edge Fn Wrapper)` in n8n UI before next bot use — intentionally left inactive for your review
+- Router itself was inactive pre-cutover; if you want bot traffic to resume, activate `jqG9WCIrYqk9U1gm`
+- Monitor `error_logs` over next 24h for any edge_fn_error rows
+
+### Rollback (two-line)
+```
+curl -X POST -H "X-N8N-API-KEY: $N8N_API_KEY" $N8N_API_URL/api/v1/workflows/7kolITvyVvrTN9UO/activate
+# + revert Execute Program Generator node via n8n UI or re-apply phase2-message-router.json.backup
+```

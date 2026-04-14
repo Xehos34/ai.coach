@@ -205,14 +205,9 @@ export async function handleRequest(req: Request, deps: Deps): Promise<Response>
     return json(401, { error: 'missing_authorization' });
   }
   const token = auth.slice(7).trim();
-  const { data: userData, error: authErr } = await deps.supabase.auth.getUser(token);
-  if (authErr || !userData.user) {
-    return json(401, { error: 'invalid_token' });
-  }
-  const userId = userData.user.id;
 
-  // Body.
-  let body: { profile_id?: string };
+  // Body (read first so we can derive user_id for service-role calls).
+  let body: { profile_id?: string; user_id?: string };
   try {
     body = await req.json();
   } catch {
@@ -220,6 +215,31 @@ export async function handleRequest(req: Request, deps: Deps): Promise<Response>
   }
   if (!body.profile_id || typeof body.profile_id !== 'string') {
     return json(400, { error: 'missing_profile_id' });
+  }
+
+  // Dual auth: user JWT OR service_role. For service_role, user_id can come
+  // from the body or be derived from user_profiles.user_id.
+  let userId: string;
+  const svcKey = Deno.env.get('SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (svcKey && token === svcKey) {
+    if (body.user_id && typeof body.user_id === 'string') {
+      userId = body.user_id;
+    } else {
+      const { data: ownerRow } = await deps.supabase
+        .from('user_profiles')
+        .select('user_id')
+        .eq('id', body.profile_id)
+        .single();
+      const ownerId = (ownerRow as { user_id?: string } | null)?.user_id;
+      if (!ownerId) return json(404, { error: 'profile_not_found' });
+      userId = ownerId;
+    }
+  } else {
+    const { data: userData, error: authErr } = await deps.supabase.auth.getUser(token);
+    if (authErr || !userData.user) {
+      return json(401, { error: 'invalid_token' });
+    }
+    userId = userData.user.id;
   }
 
   // Profile load.

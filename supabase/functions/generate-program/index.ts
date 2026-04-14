@@ -13,6 +13,7 @@ import type { Exercise } from './steps/03-pick-exercises.ts';
 import type { Transport } from '../_shared/llm/transport.ts';
 import { openRouterTransport } from '../_shared/llm/transport.ts';
 import type { GeneratedProgram, NormalizedProfile, EvalReport } from '../_shared/rubric/types.ts';
+import { loadWhitelist, type WhitelistSupabase } from './whitelist.ts';
 
 // Minimal Supabase client surface we use. Keeps the test stub small.
 export interface SupabaseLike {
@@ -113,6 +114,10 @@ async function persistProgram(
     }
   }
 
+  // Build a week:session_number → insertion-order-index map so we can line
+  // inserted session ids back up to the program's nested exercises.
+  const sessionIdByKey = new Map<string, string>();
+
   if (sessionRows.length > 0) {
     const insS = supabase.from('workout_sessions').insert(sessionRows);
     let resData: Record<string, unknown>[] | null = null;
@@ -131,8 +136,60 @@ async function persistProgram(
       await supabase.from('workout_programs').delete().eq('id', programId);
       throw new Error(`failed to insert sessions: ${resErr.message}`);
     }
-    void resData; // session ids retained server-side; exercise rows skipped here (sealed schema requires
-                  // FK to public.exercises which the in-memory whitelist doesn't satisfy in this seam).
+    // Line up returned session ids with the insertion-order key list.
+    const rows = (resData ?? []) as Array<{ id?: string }>;
+    for (let i = 0; i < sessionKeyToIdx.length; i++) {
+      const id = rows[i]?.id;
+      if (typeof id === 'string') {
+        sessionIdByKey.set(sessionKeyToIdx[i], id);
+      }
+    }
+  }
+
+  // Build workout_exercises rows from the program plan. Each exercise carries
+  // the real FK `exercise_id` from the whitelist-sourced picker output, plus
+  // sets/reps/rest from the plan.
+  const exerciseRows: Array<Record<string, unknown>> = [];
+  for (const wk of program.weeks) {
+    for (const s of wk.sessions) {
+      const key = `${wk.week_number}:${s.session_number}`;
+      const sessionId = sessionIdByKey.get(key);
+      if (!sessionId) continue; // stub didn't return an id — skip rather than crash
+      for (let i = 0; i < s.exercises.length; i++) {
+        const ex = s.exercises[i] as typeof s.exercises[number] & { load_pct?: number; tempo?: string };
+        exerciseRows.push({
+          session_id: sessionId,
+          exercise_id: ex.exercise_id,
+          order_in_session: i + 1,
+          target_sets: ex.sets,
+          target_reps_min: ex.reps_low,
+          target_reps_max: ex.reps_high,
+          target_rpe: typeof ex.rir === 'number' ? Math.max(5, 10 - ex.rir) : null,
+          rest_seconds: ex.rest_sec,
+          tempo: ex.tempo ?? null,
+        });
+      }
+    }
+  }
+
+  if (exerciseRows.length > 0) {
+    const insE = supabase.from('workout_exercises').insert(exerciseRows);
+    let exErr: { message: string } | null = null;
+    if (insE.select) {
+      await new Promise<void>((resolve) => {
+        insE.select!().then((v) => { exErr = v.error; resolve(); });
+      });
+    } else {
+      await new Promise<void>((resolve) => {
+        insE.then((v) => { exErr = v.error; resolve(); });
+      });
+    }
+    if (exErr) {
+      // Atomicity: rollback sessions (by program_id) then program.
+      await supabase.from('workout_sessions').delete().eq('program_id', programId);
+      await supabase.from('workout_programs').delete().eq('id', programId);
+      throw new Error(`failed to insert workout_exercises: ${(exErr as { message: string }).message}`);
+    }
   }
 
   return { program_id: programId };
@@ -216,8 +273,39 @@ if (import.meta.main) {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   ) as unknown as SupabaseLike;
   const transport = openRouterTransport(Deno.env.get('OPENROUTER_API_KEY')!);
-  // Whitelist must be loaded from DB in production. Empty stub here to keep the file
-  // self-contained; the real fetch belongs in a separate module to keep tests fast.
-  const whitelist: Exercise[] = [];
-  Deno.serve((req) => handleRequest(req, { supabase, whitelist, transport }));
+
+  // Wrap handleRequest so each invocation loads a per-user whitelist filtered by
+  // the profile's equipment_access. This keeps the whitelist narrow (smaller
+  // LLM prompts) and ensures the picker only ever sees exercises the user can
+  // actually perform.
+  Deno.serve(async (req) => {
+    if (req.method !== 'POST') {
+      return handleRequest(req, { supabase, whitelist: [], transport });
+    }
+    // Clone the request so we can both read the body here and forward it.
+    const cloned = req.clone();
+    let equipment: string[] = [];
+    try {
+      const peek = await cloned.json();
+      const profileId = peek?.profile_id;
+      if (typeof profileId === 'string') {
+        const { data: prof } = await supabase
+          .from('user_profiles')
+          .select('equipment_access')
+          .eq('id', profileId)
+          .single();
+        const eq = (prof as { equipment_access?: unknown } | null)?.equipment_access;
+        if (Array.isArray(eq)) equipment = eq.filter((x): x is string => typeof x === 'string');
+      }
+    } catch {
+      // Fall through with empty equipment → whitelist will be bodyweight-only.
+    }
+    let whitelist: Exercise[] = [];
+    try {
+      whitelist = await loadWhitelist(supabase as unknown as WhitelistSupabase, equipment);
+    } catch (err) {
+      console.error('whitelist load failed:', (err as Error).message);
+    }
+    return handleRequest(req, { supabase, whitelist, transport });
+  });
 }

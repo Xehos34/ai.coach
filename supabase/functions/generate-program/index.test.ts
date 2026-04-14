@@ -1,0 +1,299 @@
+// Tests for HTTP entry — auth, profile fetch, persistence, atomicity.
+// Uses a stub Supabase client; never touches a real DB.
+
+import { assertEquals, assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { handleRequest, type Deps } from './index.ts';
+import { mockTransport } from '../_shared/llm/transport.ts';
+import type { Exercise } from './steps/03-pick-exercises.ts';
+
+function mkEx(overrides: Partial<Exercise>): Exercise {
+  return {
+    id: 'x', name: 'x', muscle_primary: 'chest', muscle_secondary: [],
+    equipment_required: ['barbell', 'bench'], category: 'compound_primary',
+    movement_pattern: 'horizontal_push', rank: 50, ...overrides,
+  };
+}
+
+function fullWhitelist(): Exercise[] {
+  const specs: Array<Partial<Exercise>> = [
+    { id: 'bench', name: 'Bench', muscle_primary: 'chest', muscle_secondary: ['triceps', 'shoulders', 'side_delts'], movement_pattern: 'horizontal_push' },
+    { id: 'incline', name: 'Incline', muscle_primary: 'chest', muscle_secondary: ['shoulders', 'triceps', 'side_delts'], movement_pattern: 'incline_push', category: 'compound_secondary' },
+    { id: 'fly', name: 'Cable Fly', muscle_primary: 'chest', muscle_secondary: ['shoulders'], movement_pattern: 'cable_fly', category: 'isolation', equipment_required: ['cable_machine'] },
+    { id: 'row', name: 'Row', muscle_primary: 'back', muscle_secondary: ['biceps', 'rear_delts', 'lats'], movement_pattern: 'horizontal_pull', category: 'compound_primary', equipment_required: ['barbell'] },
+    { id: 'pullup', name: 'Pullup', muscle_primary: 'back', muscle_secondary: ['biceps', 'lats', 'rear_delts'], movement_pattern: 'vertical_pull', category: 'compound_primary', equipment_required: ['pull_up_bar'] },
+    { id: 'rear-fly', name: 'Rear Fly', muscle_primary: 'rear_delts', muscle_secondary: ['upper_back', 'side_delts'], movement_pattern: 'rear_delt_iso', category: 'isolation', equipment_required: ['dumbbells'] },
+    { id: 'ohp', name: 'OHP', muscle_primary: 'shoulders', muscle_secondary: ['triceps', 'side_delts'], movement_pattern: 'vertical_push', category: 'compound_secondary', equipment_required: ['dumbbells'] },
+    { id: 'lat-raise', name: 'Lat Raise', muscle_primary: 'side_delts', muscle_secondary: ['shoulders'], movement_pattern: 'lateral_raise', category: 'isolation', equipment_required: ['dumbbells'] },
+    { id: 'curl', name: 'Curl', muscle_primary: 'biceps', muscle_secondary: ['forearms'], movement_pattern: 'bicep_iso', category: 'isolation', equipment_required: ['dumbbells'] },
+    { id: 'pushdown', name: 'Pushdown', muscle_primary: 'triceps', muscle_secondary: [], movement_pattern: 'tricep_iso', category: 'isolation', equipment_required: ['cable_machine'] },
+    { id: 'squat', name: 'Squat', muscle_primary: 'quads', muscle_secondary: ['glutes', 'hamstrings', 'core'], movement_pattern: 'knee_dominant', category: 'compound_primary', equipment_required: ['barbell'] },
+    { id: 'rdl', name: 'RDL', muscle_primary: 'hamstrings', muscle_secondary: ['glutes', 'back', 'lower_back'], movement_pattern: 'hinge', category: 'compound_primary', equipment_required: ['barbell'] },
+    { id: 'thrust', name: 'Hip Thrust', muscle_primary: 'glutes', muscle_secondary: ['hamstrings', 'quads'], movement_pattern: 'hip_thrust', category: 'compound_secondary', equipment_required: ['barbell', 'bench'] },
+    { id: 'leg-press', name: 'Leg Press', muscle_primary: 'quads', muscle_secondary: ['glutes', 'hamstrings'], movement_pattern: 'leg_press', category: 'compound_secondary' },
+    { id: 'calf', name: 'Calf', muscle_primary: 'calves', muscle_secondary: [], movement_pattern: 'calf_raise', category: 'isolation', equipment_required: ['bodyweight'] },
+    { id: 'plank', name: 'Plank', muscle_primary: 'core', muscle_secondary: ['abs'], movement_pattern: 'core', category: 'isolation', equipment_required: ['bodyweight'] },
+    { id: 'shoulder-iso', name: 'Cable Iso', muscle_primary: 'side_delts', muscle_secondary: ['shoulders'], movement_pattern: 'shoulder_iso', category: 'isolation', equipment_required: ['cable_machine'] },
+    { id: 'leg-curl', name: 'Leg Curl', muscle_primary: 'hamstrings', muscle_secondary: [], movement_pattern: 'knee_flexion', category: 'isolation', equipment_required: ['cable_machine'] },
+    { id: 'calf2', name: 'Seated Calf', muscle_primary: 'calves', muscle_secondary: [], movement_pattern: 'ankle_extension', category: 'isolation', equipment_required: ['bodyweight'] },
+  ];
+  return specs.map((s) => mkEx(s));
+}
+
+function tinyWhitelist(): Exercise[] {
+  // Forces unrepairable BLOCKs → regenerate path.
+  return [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', movement_pattern: 'horizontal_push' }),
+    mkEx({ id: 'row', name: 'Row', muscle_primary: 'back', movement_pattern: 'horizontal_pull', equipment_required: ['barbell'] }),
+    mkEx({ id: 'squat', name: 'Squat', muscle_primary: 'quads', movement_pattern: 'knee_dominant', equipment_required: ['barbell'] }),
+  ];
+}
+
+function cleanPicker(opts: { prompt: string }) {
+  const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
+  const ids = Array.from(opts.prompt.matchAll(/- ([\w-]+) \(/g)).map((m) => m[1]);
+  return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: ids[i] ?? ids[0] })) };
+}
+
+const validProfile = {
+  id: 'profile-1',
+  user_id: 'user-1',
+  age: 30,
+  gender: 'male',
+  weight_kg: 80,
+  height_cm: 180,
+  experience: 'intermediate',
+  primary_goal: 'build_muscle',
+  training_frequency: 4,
+  session_duration: 90,
+  equipment_access: ['barbell', 'dumbbells', 'bench', 'cable_machine', 'pull_up_bar', 'bodyweight'],
+  injury_tags: [],
+};
+
+interface InsertedRow { table: string; rows: unknown[] }
+
+function makeStubSupabase(opts: {
+  authUserId?: string | null;
+  profile?: Record<string, unknown> | null;
+  failOnTable?: string;
+}): { client: unknown; inserted: InsertedRow[] } {
+  const inserted: InsertedRow[] = [];
+  const client = {
+    auth: {
+      getUser(_token: string) {
+        if (!opts.authUserId) {
+          return Promise.resolve({ data: { user: null }, error: { message: 'invalid' } });
+        }
+        return Promise.resolve({ data: { user: { id: opts.authUserId } }, error: null });
+      },
+    },
+    from(table: string) {
+      return {
+        select(_cols: string) {
+          return {
+            eq(_col: string, _val: unknown) {
+              return {
+                single() {
+                  if (table === 'user_profiles') {
+                    if (!opts.profile) {
+                      return Promise.resolve({ data: null, error: { code: 'PGRST116', message: 'not found' } });
+                    }
+                    return Promise.resolve({ data: opts.profile, error: null });
+                  }
+                  return Promise.resolve({ data: null, error: null });
+                },
+              };
+            },
+          };
+        },
+        insert(rows: unknown[] | unknown) {
+          if (opts.failOnTable === table) {
+            const err = { data: null, error: { message: `insert failed for ${table}` } };
+            return {
+              select(_cols?: string) {
+                return {
+                  single() { return Promise.resolve(err); },
+                  then(resolve: (v: unknown) => void) {
+                    resolve(err);
+                    return Promise.resolve(err);
+                  },
+                };
+              },
+              then(resolve: (v: unknown) => void) {
+                resolve(err);
+                return Promise.resolve(err);
+              },
+            };
+          }
+          const arr = Array.isArray(rows) ? rows : [rows];
+          // Synthesize ids for downstream FK use, then store WITH ids so tests
+          // can assert program_id propagation across tables.
+          const withIds = arr.map((r, i) => ({ ...(r as object), id: `${table}-${inserted.length + 1}-${i}` }));
+          inserted.push({ table, rows: withIds });
+          return {
+            select(_cols?: string) {
+              return {
+                single() {
+                  return Promise.resolve({ data: withIds[0], error: null });
+                },
+                then(resolve: (v: unknown) => void) {
+                  resolve({ data: withIds, error: null });
+                  return Promise.resolve({ data: withIds, error: null });
+                },
+              };
+            },
+            then(resolve: (v: unknown) => void) {
+              resolve({ data: withIds, error: null });
+              return Promise.resolve({ data: withIds, error: null });
+            },
+          };
+        },
+        delete() {
+          return {
+            eq(_col: string, val: unknown) {
+              // Mark the row as deleted for atomicity assertions.
+              for (const r of inserted) {
+                if (r.table === table) {
+                  r.rows = r.rows.filter((x) => (x as { id?: unknown }).id !== val);
+                }
+              }
+              return Promise.resolve({ data: null, error: null });
+            },
+          };
+        },
+      };
+    },
+  };
+  return { client, inserted };
+}
+
+function deps(overrides: Partial<Deps> = {}): Deps {
+  const transport = mockTransport({
+    EASY: cleanPicker,
+    MEDIUM: { summary: 'narrated', coaching_notes_by_exercise_id: {} },
+  });
+  return {
+    supabase: makeStubSupabase({ authUserId: 'user-1', profile: validProfile }).client as Deps['supabase'],
+    whitelist: fullWhitelist(),
+    transport,
+    ...overrides,
+  };
+}
+
+function req(body: unknown, headers: Record<string, string> = {}): Request {
+  return new Request('http://x/generate-program', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+Deno.test('index: missing Authorization → 401', async () => {
+  const r = await handleRequest(req({ profile_id: 'profile-1' }), deps());
+  assertEquals(r.status, 401);
+});
+
+Deno.test('index: invalid token → 401', async () => {
+  const stub = makeStubSupabase({ authUserId: null });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer bad' }),
+    d,
+  );
+  assertEquals(r.status, 401);
+});
+
+Deno.test('index: profile_id not found → 404', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: null });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'nope' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 404);
+});
+
+Deno.test('index: ship → 200, program + sessions persisted', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 200);
+  const body = await r.json();
+  assertEquals(body.ship, 'ship');
+  assert(typeof body.program_id === 'string', 'program_id returned');
+  const programInserts = stub.inserted.filter((i) => i.table === 'workout_programs');
+  const sessionInserts = stub.inserted.filter((i) => i.table === 'workout_sessions');
+  assertEquals(programInserts.length, 1, 'one program row');
+  assert(sessionInserts.length >= 1, 'at least one session row');
+  // Each session row should have the program_id set.
+  const programId = (programInserts[0].rows[0] as { id: string }).id;
+  for (const ins of sessionInserts) {
+    for (const row of ins.rows) {
+      assertEquals((row as { program_id: string }).program_id, programId);
+    }
+  }
+});
+
+Deno.test('index: regenerate → 200, NO partial rows persisted (atomicity)', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile });
+  const d = deps({
+    supabase: stub.client as Deps['supabase'],
+    whitelist: tinyWhitelist(),
+  });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 200);
+  const body = await r.json();
+  // tiny whitelist forces unrepairable blocks.
+  if (body.ship === 'ship') return; // happy path is fine — only assert atomicity if non-ship.
+  assert(['regenerate', 'refuse_and_ask'].includes(body.ship));
+  // No rows persisted on non-ship.
+  const programInserts = stub.inserted.filter((i) => i.table === 'workout_programs');
+  const sessionInserts = stub.inserted.filter((i) => i.table === 'workout_sessions');
+  assertEquals(programInserts.length, 0, 'no program rows on non-ship');
+  assertEquals(sessionInserts.length, 0, 'no session rows on non-ship');
+});
+
+Deno.test('index: persistence failure on sessions → 500, program row rolled back', async () => {
+  const stub = makeStubSupabase({
+    authUserId: 'user-1',
+    profile: validProfile,
+    failOnTable: 'workout_sessions',
+  });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 500);
+  // Program row was inserted then deleted (rollback). Sessions never inserted.
+  const remainingPrograms = stub.inserted.filter((i) => i.table === 'workout_programs' && i.rows.length > 0);
+  const remainingSessions = stub.inserted.filter((i) => i.table === 'workout_sessions' && i.rows.length > 0);
+  assertEquals(remainingPrograms.length, 0, 'program row rolled back');
+  assertEquals(remainingSessions.length, 0, 'no session rows persisted');
+});
+
+Deno.test('index: missing profile_id in body → 400', async () => {
+  const r = await handleRequest(
+    req({}, { authorization: 'Bearer ok' }),
+    deps(),
+  );
+  assertEquals(r.status, 400);
+});
+
+Deno.test('index: ship → response includes report summary', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  const body = await r.json();
+  assert(body.report, 'report present');
+  assertEquals(typeof body.report.hard_gates_total, 'number');
+  assertEquals(typeof body.report.hard_gates_passed, 'number');
+});

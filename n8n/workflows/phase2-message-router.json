@@ -1,6 +1,6 @@
 {
   "name": "[Phase2-1] Message Router",
-  "notes": "SETUP REQUIRED before activating:\n1. Create n8n environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_EASY, TELEGRAM_BOT_TOKEN, ADMIN_TELEGRAM_CHAT_ID, OPENROUTER_MODEL_EASY, OPENROUTER_MODEL_MEDIUM\n2. Import all sub-workflows first: [Phase2-0] Error Trigger, [Phase2-2] Onboarding Agent, [Phase2-3] Program Generator, [Phase2-4] Command Handler, phase3-set-log-handler, phase3-coach-swap-handler.\n3. After importing sub-workflows, update the workflowId in Execute nodes to match the imported workflow IDs.\n4. Set Telegram webhook URL to: https://n8n.erasmus.casa/webhook/{webhook-id}\n5. Activate this workflow LAST, after all sub-workflows are imported and wired.\n[Phase3 patch] Added set_log and coach_swap intent routes. Fast-path detection in Route Decision avoids LLM classification cost for common set log patterns. Intent Route Switch extended with set_log (outputIndex 2) and swap (outputIndex 3). Two new Execute Workflow nodes: ExecuteSetLog, ExecuteCoachSwap.",
+  "notes": "SETUP REQUIRED before activating:\n1. Create n8n environment variables: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_EASY, TELEGRAM_BOT_TOKEN, ADMIN_TELEGRAM_CHAT_ID, OPENROUTER_MODEL_EASY, OPENROUTER_MODEL_MEDIUM\n2. Import all sub-workflows first: [Phase2-0] Error Trigger, [Phase2-2] Onboarding Agent, [Phase2-3] Program Generator, [Phase2-4] Command Handler, phase3-set-log-handler, phase3-coach-swap-handler.\n3. After importing sub-workflows, update the workflowId in Execute nodes to match the imported workflow IDs.\n4. Set Telegram webhook URL to: https://n8n.erasmus.casa/webhook/{webhook-id}\n5. Activate this workflow LAST, after all sub-workflows are imported and wired.\n[Phase3 patch] Added set_log and coach_swap intent routes. Fast-path detection in Route Decision avoids LLM classification cost for common set log patterns. Intent Route Switch extended with set_log (outputIndex 2) and swap (outputIndex 3). Two new Execute Workflow nodes: ExecuteSetLog, ExecuteCoachSwap.\n[Phase4 patch 2026-04-15] Program Gen branch now invokes [Phase4] Program Generator (Edge Fn Wrapper) instead of the archived [Phase2-3] Program Generator. The old workflow is kept as _archived_phase2-program-generator.json for 30-day rollback window.",
   "nodes": [
     {
       "id": "node-telegram-trigger",
@@ -304,7 +304,7 @@
         "workflowId": {
           "__rl": true,
           "mode": "name",
-          "value": "[Phase2-3] Program Generator"
+          "value": "[Phase4] Program Generator (Edge Fn Wrapper)"
         },
         "options": {
           "waitForSubWorkflow": false
@@ -738,6 +738,6 @@
   "staticData": null,
   "tags": ["phase2", "bot", "router"],
   "triggerCount": 1,
-  "updatedAt": "2026-03-21T00:00:00.000Z",
+  "updatedAt": "2026-04-15T00:00:00.000Z",
   "versionId": "1"
 }

@@ -1,0 +1,1117 @@
+{
+  "name": "[Phase2-3] Program Generator",
+  "notes": "SETUP REQUIRED before activating:\n1. Ensure SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENROUTER_API_KEY, MODEL_HARD, MODEL_HARD_FALLBACK, TELEGRAM_BOT_TOKEN are set as n8n environment variables.\n2. MODEL_HARD defaults to 'anthropic/claude-sonnet-4.6' if unset.\n3. MODEL_HARD_FALLBACK defaults to 'google/gemini-2.5-pro' if unset.\n4. This workflow is called by [Phase2-2] Onboarding Agent via Execute Workflow node (async \u00e2\u20ac\u201d waitForSubWorkflow: false).\n5. Error workflow: set [Phase2-0] Error Trigger as errorWorkflow after importing it.\n6. Do NOT activate this workflow until the Onboarding Agent and Message Router are also imported.",
+  "active": false,
+  "settings": {
+    "errorWorkflow": "[Phase2-0] Error Trigger",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodes": [
+    {
+      "id": "node-prog-trigger",
+      "name": "Program Generator Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        400
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "node-load-profile",
+      "name": "Load User Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/user_profiles?user_id=eq.{{ $json.userId }}&select=*",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-build-exercise-filter",
+      "name": "Build Exercise Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Build Exercise Filter: determine equipment + difficulty filters from user profile\nconst profiles = $input.all();\nif (!profiles || profiles.length === 0) {\n  throw new Error('No user profile found \u00e2\u20ac\u201d cannot generate program without profile');\n}\nconst profile = profiles[0].json;\n\nconst equipment = Array.isArray(profile.equipment_access) && profile.equipment_access.length > 0\n  ? profile.equipment_access\n  : ['bodyweight'];\n\nconst experience = profile.training_experience || 'beginner';\nconst difficultyMap = {\n  beginner: ['beginner'],\n  intermediate: ['beginner', 'intermediate'],\n  advanced: ['beginner', 'intermediate', 'advanced']\n};\nconst difficulties = difficultyMap[experience] || ['beginner'];\n\n// PostgREST array overlap filter: equipment_required=ov.{barbell,dumbbells}\nconst equipmentFilter = `{${equipment.map(e => e).join(',')}}`;\nconst difficultyFilter = difficulties.join(',');\n\n// Pass through input identifiers\nconst input = $('Program Generator Input').first().json;\n\nreturn [{ json: {\n  ...profile,\n  equipmentFilter,\n  difficultyFilter,\n  userId: input.userId,\n  chatId: input.chatId,\n  telegramId: input.telegramId\n} }];"
+      }
+    },
+    {
+      "id": "node-fetch-exercises",
+      "name": "Fetch Filtered Exercises",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/exercises?equipment_required=ov.{{ $json.equipmentFilter }}&difficulty=in.({{ $json.difficultyFilter }})&is_active=eq.true&select=id,name,category,muscle_group_primary,muscle_groups_secondary,equipment_required,difficulty&limit=120",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-build-prompt",
+      "name": "Build Generation Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Build Generation Prompt: constructs the full prompt for HARD-tier AI program generation\n\n// MEV/MRV constants \u00e2\u20ac\u201d MUST match scripts/test-volume-validator.js exactly\nconst MEV_MRV = {\n  beginner: {\n    chest:      { mev: 8,  mrv: 16 },\n    back:       { mev: 8,  mrv: 18 },\n    quads:      { mev: 8,  mrv: 16 },\n    hamstrings: { mev: 6,  mrv: 12 },\n    glutes:     { mev: 4,  mrv: 12 },\n    shoulders:  { mev: 6,  mrv: 14 },\n    biceps:     { mev: 6,  mrv: 14 },\n    triceps:    { mev: 6,  mrv: 14 },\n    core:       { mev: 6,  mrv: 16 },\n    calves:     { mev: 6,  mrv: 16 }\n  },\n  intermediate: {\n    chest:      { mev: 10, mrv: 20 },\n    back:       { mev: 10, mrv: 22 },\n    quads:      { mev: 10, mrv: 20 },\n    hamstrings: { mev: 8,  mrv: 16 },\n    glutes:     { mev: 6,  mrv: 16 },\n    shoulders:  { mev: 8,  mrv: 18 },\n    biceps:     { mev: 8,  mrv: 18 },\n    triceps:    { mev: 8,  mrv: 18 },\n    core:       { mev: 8,  mrv: 20 },\n    calves:     { mev: 8,  mrv: 20 }\n  },\n  advanced: {\n    chest:      { mev: 12, mrv: 24 },\n    back:       { mev: 14, mrv: 26 },\n    quads:      { mev: 12, mrv: 24 },\n    hamstrings: { mev: 10, mrv: 20 },\n    glutes:     { mev: 8,  mrv: 20 },\n    shoulders:  { mev: 10, mrv: 22 },\n    biceps:     { mev: 10, mrv: 26 },\n    triceps:    { mev: 10, mrv: 22 },\n    core:       { mev: 10, mrv: 25 },\n    calves:     { mev: 10, mrv: 26 }\n  }\n};\n\nconst profile = $('Build Exercise Filter').first().json;\nconst exercises = $input.all().map(i => i.json);\n\nif (!exercises || exercises.length === 0) {\n  throw new Error('No exercises found for user equipment/experience \u00e2\u20ac\u201d cannot generate program');\n}\n\nconst experience = profile.training_experience || 'beginner';\nconst mevMrvForLevel = MEV_MRV[experience] || MEV_MRV.beginner;\n\n// Check if there's a retry prompt override (from Handle Validation Failure)\nconst retryPromptAddition = profile._retryPromptAddition || '';\nconst retryCount = profile._retryCount || 0;\n\n// User profile summary for prompt\nconst profileSummary = JSON.stringify({\n  age: profile.age,\n  gender: profile.gender,\n  weight_kg: profile.weight_kg,\n  height_cm: profile.height_cm,\n  training_experience: experience,\n  primary_goal: profile.primary_goal || 'hypertrophy',\n  training_frequency: profile.training_frequency || 3,\n  session_duration_minutes: profile.session_duration_minutes || 60,\n  available_days: profile.available_days || [],\n  split_preference: profile.split_preference || 'full_body',\n  injuries_limitations: profile.injuries_limitations || 'none',\n  equipment_access: profile.equipment_access || ['bodyweight']\n}, null, 2);\n\n// Simplified exercise list for prompt (keep token count manageable)\nconst exerciseListForPrompt = exercises.map(e => ({\n  exercise_id: e.id,\n  name: e.name,\n  muscle_group_primary: e.muscle_group_primary,\n  muscle_groups_secondary: e.muscle_groups_secondary || [],\n  equipment: e.equipment_required || [],\n  difficulty: e.difficulty,\n  category: e.category\n}));\n\n// Volume guidelines text\nconst volumeGuidelines = Object.entries(mevMrvForLevel)\n  .map(([muscle, bounds]) => `${muscle}: MEV ${bounds.mev} sets/week, MRV ${bounds.mrv} sets/week`)\n  .join('\\n');\n\n// JSON schema for structured output\nconst responseSchema = {\n  type: 'json_schema',\n  json_schema: {\n    name: 'workout_program',\n    strict: true,\n    schema: {\n      type: 'object',\n      properties: {\n        program_name: { type: 'string' },\n        split_type: { type: 'string' },\n        phase: { type: 'string', enum: ['hypertrophy'] },\n        weeks: {\n          type: 'array',\n          items: {\n            type: 'object',\n            properties: {\n              week_number: { type: 'integer' },\n              is_deload: { type: 'boolean' },\n              sessions: {\n                type: 'array',\n                items: {\n                  type: 'object',\n                  properties: {\n                    day_name: { type: 'string' },\n                    day_number: { type: 'integer' },\n                    exercises: {\n                      type: 'array',\n                      items: {\n                        type: 'object',\n                        properties: {\n                          exercise_id: { type: 'string' },\n                          exercise_name: { type: 'string' },\n                          order_in_session: { type: 'integer' },\n                          target_sets: { type: 'integer' },\n                          target_reps_min: { type: 'integer' },\n                          target_reps_max: { type: 'integer' },\n                          target_rpe: { type: 'number' },\n                          rest_seconds: { type: 'integer' },\n                          tempo: { type: 'string' },\n                          notes: { type: 'string' }\n                        },\n                        required: ['exercise_id', 'exercise_name', 'order_in_session', 'target_sets', 'target_reps_min', 'target_reps_max', 'target_rpe', 'rest_seconds'],\n                        additionalProperties: false\n                      }\n                    }\n                  },\n                  required: ['day_name', 'day_number', 'exercises'],\n                  additionalProperties: false\n                }\n              }\n            },\n            required: ['week_number', 'is_deload', 'sessions'],\n            additionalProperties: false\n          }\n        }\n      },\n      required: ['program_name', 'split_type', 'phase', 'weeks'],\n      additionalProperties: false\n    }\n  }\n};\n\nconst systemPrompt = `You are an expert strength and conditioning coach specializing in hypertrophy training. Generate a 4-week hypertrophy mesocycle for the user.\n\nCRITICAL RULES:\n1. Use ONLY exercise_id values from the AVAILABLE EXERCISES list provided. Do NOT create or guess any exercise IDs.\n2. Weeks 1-3: Progressive overload. Week 4: Deload at ~50% volume, RPE 5-6.\n3. Progressive RPE: Week 1 RPE 7, Week 2 RPE 7.5, Week 3 RPE 8-9, Week 4 RPE 5-6.\n4. Weekly sets per muscle group (weeks 1-3) MUST stay within MEV-MRV bounds below. Do NOT exceed MRV.\n5. Respect all injuries and limitations \u00e2\u20ac\u201d exclude any exercises that stress injured areas.\n6. Match the user's split preference and training frequency exactly.\n\nVOLUME GUIDELINES (sets per muscle per week, weeks 1-3):\n${volumeGuidelines}\n\nDELOAD (week 4): All sets reduced to ~50% of week 3. Same exercise selection. RPE 5-6.\n\nReturn ONLY valid JSON matching the schema. No markdown, no explanation.`;\n\nconst userPromptParts = [\n  `USER PROFILE:\\n${profileSummary}`,\n  `AVAILABLE EXERCISES (use ONLY these exercise_id values \u00e2\u20ac\u201d ${exerciseListForPrompt.length} exercises):\\n${JSON.stringify(exerciseListForPrompt, null, 2)}`\n];\n\nif (retryPromptAddition) {\n  userPromptParts.push(`CORRECTION REQUIRED:\\n${retryPromptAddition}`);\n}\n\nconst userPrompt = userPromptParts.join('\\n\\n');\n\nreturn [{ json: {\n  // Prompt data\n  systemPrompt,\n  userPrompt,\n  responseSchema,\n  // Carry forward all profile data\n  ...profile,\n  // Available exercises for post-generation validation\n  availableExerciseIds: exercises.map(e => e.id),\n  availableExercises: exerciseListForPrompt,\n  exerciseCount: exercises.length,\n  // Retry state\n  retryCount,\n  useFallbackModel: profile._useFallbackModel || false,\n  // Pass-through identifiers\n  userId: profile.userId,\n  chatId: profile.chatId,\n  telegramId: profile.telegramId\n} }];"
+      }
+    },
+    {
+      "id": "node-select-model",
+      "name": "Select Model",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Select Model: choose primary HARD-tier model or fallback based on useFallbackModel flag\nconst data = $input.first().json;\nconst useFallback = data.useFallbackModel === true;\nconst model = useFallback\n  ? ($env.MODEL_HARD_FALLBACK || 'google/gemini-2.5-pro')\n  : ($env.MODEL_HARD || 'anthropic/claude-sonnet-4.6');\n\nreturn [{ json: { ...data, selectedModel: model, isFallback: useFallback } }];"
+      }
+    },
+    {
+      "id": "node-call-openrouter",
+      "name": "Generate Program (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OPENROUTER_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "HTTP-Referer",
+              "value": "https://fitcoach.ai"
+            },
+            {
+              "name": "X-Title",
+              "value": "FitCoach AI Program Generator"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "model": "={{ $json.selectedModel }}",
+          "messages": [
+            {
+              "role": "system",
+              "content": "={{ $json.systemPrompt }}"
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.userPrompt }}"
+            }
+          ],
+          "response_format": "={{ $json.responseSchema }}",
+          "max_tokens": 8000,
+          "temperature": 0.3
+        },
+        "options": {
+          "timeout": 120000,
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "node-check-generation",
+      "name": "Check Generation Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Check Generation Success: parse OpenRouter response, route to fallback or validation\nconst response = $input.first().json;\nconst prevData = $('Select Model').first().json;\n\n// Check for HTTP error\nconst hasError = response.error !== undefined || response.statusCode >= 400;\nconst hasChoices = response.choices && response.choices.length > 0;\nconst rawContent = hasChoices ? response.choices[0].message.content : null;\n\nlet program = null;\nlet parseError = null;\n\nif (rawContent) {\n  try {\n    // Content should be JSON directly (response_format enforces it)\n    program = typeof rawContent === 'string' ? JSON.parse(rawContent) : rawContent;\n  } catch (e) {\n    parseError = `Failed to parse AI response as JSON: ${e.message}`;\n  }\n}\n\nconst success = !hasError && program !== null && !parseError;\n\n// Extract usage for cost logging\nconst usage = response.usage || { prompt_tokens: 0, completion_tokens: 0 };\n\nif (success) {\n  return [{ json: {\n    success: true,\n    program,\n    usage,\n    model: prevData.selectedModel,\n    isFallback: prevData.isFallback,\n    // Carry forward context\n    userId: prevData.userId,\n    chatId: prevData.chatId,\n    telegramId: prevData.telegramId,\n    availableExerciseIds: prevData.availableExerciseIds,\n    availableExercises: prevData.availableExercises,\n    training_experience: prevData.training_experience || 'beginner',\n    training_frequency: prevData.training_frequency || 3,\n    retryCount: prevData.retryCount || 0,\n    useFallbackModel: prevData.useFallbackModel || false,\n    // Preserve all profile fields\n    ...prevData\n  } }];\n} else {\n  return [{ json: {\n    success: false,\n    program: null,\n    error: parseError || (response.error ? JSON.stringify(response.error) : 'No valid response from AI'),\n    usage,\n    model: prevData.selectedModel,\n    isFallback: prevData.isFallback,\n    // Carry forward context\n    userId: prevData.userId,\n    chatId: prevData.chatId,\n    telegramId: prevData.telegramId,\n    availableExerciseIds: prevData.availableExerciseIds,\n    availableExercises: prevData.availableExercises,\n    training_experience: prevData.training_experience || 'beginner',\n    training_frequency: prevData.training_frequency || 3,\n    retryCount: prevData.retryCount || 0,\n    useFallbackModel: prevData.useFallbackModel || false,\n    ...prevData\n  } }];\n}"
+      }
+    },
+    {
+      "id": "node-fallback-gate",
+      "name": "Fallback Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-success",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-handle-generation-failure",
+      "name": "Handle Generation Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        600
+      ],
+      "parameters": {
+        "jsCode": "// Handle Generation Failure: determine if we should use fallback model or report complete failure\nconst data = $input.first().json;\n\nif (data.isFallback === true) {\n  // Already tried fallback model \u00e2\u20ac\u201d complete failure, notify user\n  return [{ json: {\n    ...data,\n    _generationCompletelyFailed: true\n  } }];\n} else {\n  // Primary model failed \u00e2\u20ac\u201d set flag to use fallback model on next attempt\n  return [{ json: {\n    ...data,\n    useFallbackModel: true,\n    _useFallbackModel: true,\n    _generationCompletelyFailed: false\n  } }];\n}"
+      }
+    },
+    {
+      "id": "node-check-complete-failure",
+      "name": "Check Complete Failure",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2220,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-complete-fail",
+              "leftValue": "={{ $json._generationCompletelyFailed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-send-gen-error",
+      "name": "Send Generation Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        500
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "chat_id": "={{ $json.chatId }}",
+          "text": "I couldn't generate your program right now \u00e2\u20ac\u201d my AI is having a moment. Try again in a minute, or type /help if it keeps happening.",
+          "parse_mode": "HTML"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-log-cost",
+      "name": "Log Generation Cost",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Log Generation Cost: write cost to conversation_history\nconst data = $input.first().json;\nconst COST_PER_1K = {\n  'anthropic/claude-sonnet-4.6': { input: 0.003, output: 0.015 },\n  'openai/gpt-4.1-mini': { input: 0.0004, output: 0.0016 },\n  'openai/gpt-4.1-nano': { input: 0.0001, output: 0.0004 },\n  'google/gemini-2.5-pro': { input: 0.00125, output: 0.01 }\n};\n\nconst model = data.model || ($env.MODEL_HARD || 'anthropic/claude-sonnet-4.6');\nconst usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };\nconst rates = COST_PER_1K[model] || COST_PER_1K['anthropic/claude-sonnet-4.6'];\nconst cost = (usage.prompt_tokens / 1000 * rates.input) + (usage.completion_tokens / 1000 * rates.output);\n\nreturn [{ json: {\n  ...data,\n  _costLogPayload: {\n    user_id: data.userId,\n    role: 'assistant',\n    content: `[Program generation via ${model}]`,\n    model_used: model,\n    tokens_input: usage.prompt_tokens,\n    tokens_output: usage.completion_tokens,\n    cost_usd: Math.round(cost * 100000) / 100000,\n    intent: 'program_generation'\n  }\n} }];"
+      }
+    },
+    {
+      "id": "node-write-cost-log",
+      "name": "Write Cost Log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/conversation_history",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={{ $json._costLogPayload }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-validate-program",
+      "name": "Validate Program",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2660,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Validate Program: parse program, extract exercise IDs, prepare for DB validation\nconst data = $('Log Generation Cost').first().json;\nconst program = data.program;\n\nif (!program || !program.weeks || !Array.isArray(program.weeks)) {\n  throw new Error('Program has no weeks array \u00e2\u20ac\u201d invalid structure');\n}\n\n// Extract all exercise IDs from the generated program\nconst exerciseIds = [];\nfor (const week of program.weeks) {\n  if (!week.sessions || !Array.isArray(week.sessions)) continue;\n  for (const session of week.sessions) {\n    if (!session.exercises || !Array.isArray(session.exercises)) continue;\n    for (const ex of session.exercises) {\n      if (ex.exercise_id) exerciseIds.push(ex.exercise_id);\n    }\n  }\n}\n\nconst uniqueExerciseIds = [...new Set(exerciseIds)];\n// Format as PostgREST array filter: id=in.(uuid1,uuid2,...)\nconst exerciseIdList = uniqueExerciseIds.join(',');\n\nreturn [{ json: {\n  ...data,\n  program,\n  exerciseIds: uniqueExerciseIds,\n  exerciseIdList,\n  expectedExerciseCount: uniqueExerciseIds.length\n} }];"
+      }
+    },
+    {
+      "id": "node-check-exercise-ids",
+      "name": "Check Exercise IDs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/exercises?id=in.({{ $json.exerciseIdList }})&select=id",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-validate-volume",
+      "name": "Validate Volume",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Validate Volume: sum sets per muscle group for weeks 1-3 and check MEV/MRV bounds\n// Also check exercise ID validity from previous HTTP response\n\n// MEV/MRV constants \u00e2\u20ac\u201d MUST match scripts/test-volume-validator.js exactly\nconst MEV_MRV = {\n  beginner: {\n    chest:      { mev: 8,  mrv: 16 },\n    back:       { mev: 8,  mrv: 18 },\n    quads:      { mev: 8,  mrv: 16 },\n    hamstrings: { mev: 6,  mrv: 12 },\n    glutes:     { mev: 4,  mrv: 12 },\n    shoulders:  { mev: 6,  mrv: 14 },\n    biceps:     { mev: 6,  mrv: 14 },\n    triceps:    { mev: 6,  mrv: 14 },\n    core:       { mev: 6,  mrv: 16 },\n    calves:     { mev: 6,  mrv: 16 }\n  },\n  intermediate: {\n    chest:      { mev: 10, mrv: 20 },\n    back:       { mev: 10, mrv: 22 },\n    quads:      { mev: 10, mrv: 20 },\n    hamstrings: { mev: 8,  mrv: 16 },\n    glutes:     { mev: 6,  mrv: 16 },\n    shoulders:  { mev: 8,  mrv: 18 },\n    biceps:     { mev: 8,  mrv: 18 },\n    triceps:    { mev: 8,  mrv: 18 },\n    core:       { mev: 8,  mrv: 20 },\n    calves:     { mev: 8,  mrv: 20 }\n  },\n  advanced: {\n    chest:      { mev: 12, mrv: 24 },\n    back:       { mev: 14, mrv: 26 },\n    quads:      { mev: 12, mrv: 24 },\n    hamstrings: { mev: 10, mrv: 20 },\n    glutes:     { mev: 8,  mrv: 20 },\n    shoulders:  { mev: 10, mrv: 22 },\n    biceps:     { mev: 10, mrv: 26 },\n    triceps:    { mev: 10, mrv: 22 },\n    core:       { mev: 10, mrv: 25 },\n    calves:     { mev: 10, mrv: 26 }\n  }\n};\n\n// Get exercise ID check results from HTTP node\nconst validatedExercises = $input.all().map(i => i.json);\nconst prevData = $('Validate Program').first().json;\nconst program = prevData.program;\n\n// Check exercise IDs\nconst returnedIds = validatedExercises.map(e => e.id);\nconst expectedIds = prevData.exerciseIds || [];\nconst invalidExerciseIds = expectedIds.filter(id => !returnedIds.includes(id));\n\n// Sum sets per muscle group for weeks 1-3 only (not deload)\nconst experience = prevData.training_experience || 'beginner';\nconst bounds = MEV_MRV[experience] || MEV_MRV.beginner;\n\n// Build a map of exercise_id \u00e2\u2020\u2019 muscle_group_primary from available exercises\nconst exMuscleMap = {};\nconst availableExercises = prevData.availableExercises || [];\nfor (const ex of availableExercises) {\n  exMuscleMap[ex.exercise_id] = ex.muscle_group_primary;\n}\n\n// Sum sets per muscle for non-deload weeks\nconst setsPerMuscle = {};\nfor (const week of (program.weeks || [])) {\n  if (week.is_deload) continue; // skip deload week\n  for (const session of (week.sessions || [])) {\n    for (const ex of (session.exercises || [])) {\n      const muscle = exMuscleMap[ex.exercise_id];\n      if (muscle) {\n        setsPerMuscle[muscle] = (setsPerMuscle[muscle] || 0) + (ex.target_sets || 0);\n      }\n    }\n  }\n}\n\n// Check volume violations\nconst violations = [];\nfor (const [muscle, sets] of Object.entries(setsPerMuscle)) {\n  const bound = bounds[muscle];\n  if (bound && sets > bound.mrv) {\n    violations.push({ muscle, sets, mrv: bound.mrv, mev: bound.mev });\n  }\n}\n\nconst valid = invalidExerciseIds.length === 0 && violations.length === 0;\n\nreturn [{ json: {\n  ...prevData,\n  valid,\n  violations,\n  invalidExerciseIds,\n  setsPerMuscle\n} }];"
+      }
+    },
+    {
+      "id": "node-validation-gate",
+      "name": "Validation Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3320,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-handle-validation-failure",
+      "name": "Handle Validation Failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3320,
+        500
+      ],
+      "parameters": {
+        "jsCode": "// Handle Validation Failure: build retry prompt with error details, increment retry counter\nconst data = $input.first().json;\nconst retryCount = (data.retryCount || 0) + 1;\n\nconst errorParts = [];\n\nif (data.invalidExerciseIds && data.invalidExerciseIds.length > 0) {\n  errorParts.push(`The following exercise_ids were INVALID (not in the provided list): ${data.invalidExerciseIds.join(', ')}. You MUST use ONLY exercise_id values from the AVAILABLE EXERCISES list. Do NOT invent or guess IDs.`);\n}\n\nif (data.violations && data.violations.length > 0) {\n  const violationText = data.violations\n    .map(v => `${v.muscle}: ${v.sets} sets but MRV is ${v.mrv}`)\n    .join(', ');\n  errorParts.push(`Volume violations detected: ${violationText}. Reduce sets to stay within MRV bounds.`);\n}\n\nconst retryPromptAddition = errorParts.join('\\n');\n\nreturn [{ json: {\n  ...data,\n  retryCount,\n  _retryCount: retryCount,\n  _retryPromptAddition: retryPromptAddition,\n  // Reset validation state for retry\n  valid: undefined,\n  violations: undefined,\n  invalidExerciseIds: undefined,\n  program: undefined,\n  exerciseIds: undefined\n} }];"
+      }
+    },
+    {
+      "id": "node-check-retry-limit",
+      "name": "Check Retry Limit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3540,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-retry-ok",
+              "leftValue": "={{ $json.retryCount }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "node-send-validation-error",
+      "name": "Send Validation Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3760,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "chat_id": "={{ $json.chatId }}",
+          "text": "I wasn't able to generate a valid program after multiple attempts. Please try again in a few minutes, or type /help if this keeps happening.",
+          "parse_mode": "HTML"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-insert-program",
+      "name": "Insert Program",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3540,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/workout_programs",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "user_id": "={{ $json.userId }}",
+          "program_name": "={{ $json.program.program_name }}",
+          "program_type": "={{ $json.program.split_type }}",
+          "phase": "hypertrophy",
+          "mesocycle_number": 1,
+          "start_date": "={{ $now.toISODate() }}",
+          "weeks_duration": 4,
+          "current_week": 1,
+          "frequency": "={{ $json.training_frequency || 3 }}",
+          "split_structure": "={{ JSON.stringify($json.program.weeks[0].sessions.map(s => s.day_name)) }}",
+          "sets_per_muscle_per_week": "={{ JSON.stringify($json.setsPerMuscle || {}) }}",
+          "generated_by": "={{ $json.model || ($env.MODEL_HARD || 'anthropic/claude-sonnet-4.6') }}",
+          "generation_context": "={{ JSON.stringify({ experience: $json.training_experience, equipment: $json.equipment_access, frequency: $json.training_frequency }) }}",
+          "status": "active"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-insert-sessions",
+      "name": "Insert Sessions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3760,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Insert Sessions: POST each session to workout_sessions and collect session_ids\n// CRITICAL: Runs AFTER Insert Program to satisfy FK dependency on program_id\n\nconst programResponse = $input.all();\nif (!programResponse || programResponse.length === 0) {\n  throw new Error('No program insert response \u00e2\u20ac\u201d cannot create sessions without program_id');\n}\n\n// Supabase returns array with Prefer: return=representation\nconst insertedProgram = programResponse[0].json;\nconst programId = Array.isArray(insertedProgram) ? insertedProgram[0].id : insertedProgram.id;\n\nif (!programId) {\n  throw new Error(`Could not extract program_id from insert response: ${JSON.stringify(insertedProgram)}`);\n}\n\n// Get the validated program data from Validation Gate true output\nconst validatedData = $('Validation Gate').first().json;\nconst program = validatedData.program;\nconst userId = validatedData.userId;\n\n// Calculate start date for scheduled_date computation\nconst startDate = new Date();\nstartDate.setHours(0, 0, 0, 0);\n\n// Build session insert payloads\nconst sessionInserts = [];\nfor (const week of program.weeks) {\n  for (const session of week.sessions) {\n    // Calculate scheduled_date: start_date + (week_number - 1) * 7 + (day_number - 1)\n    const scheduledDate = new Date(startDate);\n    scheduledDate.setDate(startDate.getDate() + (week.week_number - 1) * 7 + (session.day_number - 1));\n    const scheduledDateStr = scheduledDate.toISOString().split('T')[0];\n    \n    sessionInserts.push({\n      program_id: programId,\n      user_id: userId,\n      day_name: session.day_name,\n      day_number: session.day_number,\n      week_number: week.week_number,\n      scheduled_date: scheduledDateStr,\n      status: 'scheduled'\n    });\n  }\n}\n\nreturn [{ json: {\n  programId,\n  sessionInserts,\n  program,\n  userId,\n  chatId: validatedData.chatId,\n  telegramId: validatedData.telegramId,\n  training_experience: validatedData.training_experience,\n  training_frequency: validatedData.training_frequency\n} }];"
+      }
+    },
+    {
+      "id": "node-insert-sessions-http",
+      "name": "Insert Sessions HTTP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3980,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/workout_sessions",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={{ $json.sessionInserts }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-insert-exercises",
+      "name": "Insert Exercises",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Insert Exercises: POST each exercise to workout_exercises\n// CRITICAL: Runs AFTER Insert Sessions to satisfy FK dependency on session_id\n\nconst sessionsResponse = $input.all();\nif (!sessionsResponse || sessionsResponse.length === 0) {\n  throw new Error('No sessions insert response \u00e2\u20ac\u201d cannot create exercises without session_ids');\n}\n\n// Supabase with Prefer: return=representation returns the inserted rows\nconst insertedSessions = sessionsResponse[0].json;\nconst sessionsArray = Array.isArray(insertedSessions) ? insertedSessions : [insertedSessions];\n\n// Build a map of (program_id + week_number + day_number) \u00e2\u2020\u2019 session_id\n// This is needed to match exercises to their correct session\nconst sessionMap = {};\nfor (const sess of sessionsArray) {\n  const key = `${sess.week_number}_${sess.day_number}`;\n  sessionMap[key] = sess.id;\n}\n\n// Get program data\nconst sessionData = $('Insert Sessions').first().json;\nconst program = sessionData.program;\n\n// Build exercise insert payloads\nconst exerciseInserts = [];\nfor (const week of program.weeks) {\n  for (const session of week.sessions) {\n    const sessionKey = `${week.week_number}_${session.day_number}`;\n    const sessionId = sessionMap[sessionKey];\n    \n    if (!sessionId) {\n      // Log warning but continue \u00e2\u20ac\u201d don't fail the entire insertion\n      console.log(`Warning: Could not find session_id for week ${week.week_number} day ${session.day_number}`);\n      continue;\n    }\n    \n    for (const ex of session.exercises) {\n      exerciseInserts.push({\n        session_id: sessionId,\n        exercise_id: ex.exercise_id,\n        order_in_session: ex.order_in_session,\n        target_sets: ex.target_sets,\n        target_reps_min: ex.target_reps_min,\n        target_reps_max: ex.target_reps_max,\n        target_rpe: ex.target_rpe,\n        rest_seconds: ex.rest_seconds || 120,\n        tempo: ex.tempo || null,\n        notes: ex.notes || null,\n        is_completed: false\n      });\n    }\n  }\n}\n\nreturn [{ json: {\n  exerciseInserts,\n  programId: sessionData.programId,\n  program,\n  userId: sessionData.userId,\n  chatId: sessionData.chatId,\n  telegramId: sessionData.telegramId,\n  training_frequency: sessionData.training_frequency\n} }];"
+      }
+    },
+    {
+      "id": "node-insert-exercises-http",
+      "name": "Insert Exercises HTTP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4420,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/workout_exercises",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={{ $json.exerciseInserts }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-build-overview",
+      "name": "Build Overview Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Build Overview Message: construct the program overview with drill-down inline keyboard\n// Overview MUST stay under 3000 chars (Telegram limit is 4096, leaving buffer)\n\nconst exData = $('Insert Exercises').first().json;\nconst program = exData.program;\nconst programId = exData.programId;\nconst chatId = exData.chatId;\nconst frequency = exData.training_frequency || 3;\n\n// Build day summary from week 1 (representative of the split)\nconst week1 = program.weeks.find(w => w.week_number === 1) || program.weeks[0];\nconst sessions = week1 ? week1.sessions : [];\n\n// Sort sessions by day_number\nconst sortedSessions = [...sessions].sort((a, b) => a.day_number - b.day_number);\n\n// Build overview text\nlet overviewLines = [\n  `Your program is ready!`,\n  ``,\n  `<b>${program.program_name}</b>`,\n  `${program.split_type} | ${frequency} days/week | 4 weeks | Hypertrophy`,\n  ``,\n  `Week 1-3: Progressive overload`,\n  `Week 4: Deload (50% volume, recovery focus)`,\n  ``\n];\n\nfor (const session of sortedSessions) {\n  const exCount = session.exercises ? session.exercises.length : 0;\n  overviewLines.push(`Day ${session.day_number}: <b>${session.day_name}</b> \u00e2\u20ac\u201d ${exCount} exercises`);\n}\n\noverviewLines.push(``);\noverviewLines.push(`Tap a day to see the full workout:`);\n\nconst overviewText = overviewLines.join('\\n');\n\n// Build inline keyboard \u00e2\u20ac\u201d one button per training day\nconst dayButtons = sortedSessions.map(session => [{\n  text: `Show Day ${session.day_number}: ${session.day_name}`,\n  callback_data: `showday_${session.day_number}`\n}]);\n\n// \"Does this look good?\" section\nconst actionButtons = [\n  [{ text: 'Does this look good?', callback_data: 'prog_looks_good' }],\n  [\n    { text: 'Start Program', callback_data: 'startprog' },\n    { text: 'Swap Exercises', callback_data: 'swap_ex' }\n  ],\n  [\n    { text: 'Change Split', callback_data: 'regen_split' },\n    { text: 'Regenerate Completely', callback_data: 'regen_full' }\n  ]\n];\n\nconst inlineKeyboard = [...dayButtons, ...actionButtons];\n\n// Verify length under 3000 chars\nif (overviewText.length > 3000) {\n  // Truncate \u00e2\u20ac\u201d keep header and day list, drop extra lines\n  overviewLines = overviewLines.slice(0, 10);\n  overviewLines.push(`\\nTap a day to see exercises:`);\n}\n\nreturn [{ json: {\n  chatId,\n  programId,\n  overviewText,\n  inlineKeyboard,\n  overviewLength: overviewText.length\n} }];"
+      }
+    },
+    {
+      "id": "node-send-overview",
+      "name": "Send Program Overview",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4860,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "chat_id": "={{ $json.chatId }}",
+          "text": "={{ $json.overviewText }}",
+          "parse_mode": "HTML",
+          "reply_markup": {
+            "inline_keyboard": "={{ $json.inlineKeyboard }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-prog-webhook",
+      "name": "Generate Program Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        140,
+        250
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "generate-program",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "generate-program-webhook"
+    },
+    {
+      "id": "node-prog-webhook-resp",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        540,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"queued\", \"userId\": $json.body.userId }"
+      }
+    },
+    {
+      "id": "node-prog-normalize",
+      "name": "Normalize Webhook Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        250
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={ \"userId\": $json.body.userId, \"chatId\": $json.body.chatId || null, \"telegramId\": $json.body.telegramId || null, \"source\": \"mini_app\" }",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Program Generator Input": {
+      "main": [
+        [
+          {
+            "node": "Load User Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load User Profile": {
+      "main": [
+        [
+          {
+            "node": "Build Exercise Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Exercise Filter": {
+      "main": [
+        [
+          {
+            "node": "Fetch Filtered Exercises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Filtered Exercises": {
+      "main": [
+        [
+          {
+            "node": "Build Generation Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Generation Prompt": {
+      "main": [
+        [
+          {
+            "node": "Select Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Model": {
+      "main": [
+        [
+          {
+            "node": "Generate Program (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Program (AI)": {
+      "main": [
+        [
+          {
+            "node": "Check Generation Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Generation Success": {
+      "main": [
+        [
+          {
+            "node": "Fallback Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback Gate": {
+      "main": [
+        [
+          {
+            "node": "Log Generation Cost",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Generation Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Generation Failure": {
+      "main": [
+        [
+          {
+            "node": "Check Complete Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Complete Failure": {
+      "main": [
+        [
+          {
+            "node": "Send Generation Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Select Model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Generation Cost": {
+      "main": [
+        [
+          {
+            "node": "Write Cost Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Cost Log": {
+      "main": [
+        [
+          {
+            "node": "Validate Program",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Program": {
+      "main": [
+        [
+          {
+            "node": "Check Exercise IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Exercise IDs": {
+      "main": [
+        [
+          {
+            "node": "Validate Volume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Volume": {
+      "main": [
+        [
+          {
+            "node": "Validation Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Gate": {
+      "main": [
+        [
+          {
+            "node": "Insert Program",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Validation Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle Validation Failure": {
+      "main": [
+        [
+          {
+            "node": "Check Retry Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Retry Limit": {
+      "main": [
+        [
+          {
+            "node": "Build Generation Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Program": {
+      "main": [
+        [
+          {
+            "node": "Insert Sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Sessions": {
+      "main": [
+        [
+          {
+            "node": "Insert Sessions HTTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Sessions HTTP": {
+      "main": [
+        [
+          {
+            "node": "Insert Exercises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Exercises": {
+      "main": [
+        [
+          {
+            "node": "Insert Exercises HTTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Exercises HTTP": {
+      "main": [
+        [
+          {
+            "node": "Build Overview Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Overview Message": {
+      "main": [
+        [
+          {
+            "node": "Send Program Overview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Program Webhook": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize Webhook Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Webhook Input": {
+      "main": [
+        [
+          {
+            "node": "Load User Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

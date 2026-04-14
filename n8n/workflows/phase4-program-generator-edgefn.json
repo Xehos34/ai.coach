@@ -1,0 +1,278 @@
+{
+  "name": "[Phase4] Program Generator (Edge Fn Wrapper)",
+  "notes": "Thin wrapper around the generate-program Supabase Edge Function.\n\nInvocation contract:\n- Called via Execute Workflow node from [Phase2-1] Message Router (program branch).\n- Input JSON must carry { profile_id, telegram_chat_id, userId? } — profile_id is the row id of user_profiles, telegram_chat_id is the chat to reply in.\n\nEnvironment variables required (n8n instance level):\n- SUPABASE_URL\n- SUPABASE_SERVICE_ROLE_KEY\n- TELEGRAM_BOT_TOKEN\n\nFlow: Input Trigger -> HTTP (Edge Fn) -> IF (ship?) -> Send Telegram (success or error).\n\nThe Edge Function does its own atomic persistence. Non-ship responses leave zero rows in the DB; this wrapper only surfaces the outcome to the user and logs failures to error_logs via n8n's error workflow.",
+  "active": false,
+  "settings": {
+    "errorWorkflow": "[Phase2-0] Error Trigger",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "node-trigger",
+      "name": "Program Generator Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [240, 400],
+      "parameters": {}
+    },
+    {
+      "id": "node-call-edge-fn",
+      "name": "Call generate-program Edge Fn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 400],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/functions/v1/generate-program",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"profile_id\": \"{{ $json.profile_id || $json.profileId }}\",\n  \"telegram_chat_id\": \"{{ $json.telegram_chat_id || $json.chatId }}\"\n}",
+        "options": {
+          "timeout": 45000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        },
+        "onError": "continueRegularOutput"
+      }
+    },
+    {
+      "id": "node-merge-context",
+      "name": "Merge Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 400],
+      "parameters": {
+        "jsCode": "const input = $('Program Generator Input').first().json;\nconst response = $input.first().json || {};\n// Normalise status. Edge Fn returns:\n//   { ship: 'ship' | 'regenerate' | 'refuse_and_ask', ... }\n// or on infra failure a non-2xx with { error: '...' }.\nlet status;\nif (response.ship === 'ship') status = 'ship';\nelse if (response.ship === 'regenerate' || response.ship === 'refuse_and_ask') status = response.ship;\nelse status = 'error';\n\nconst chatId = input.chatId || input.telegram_chat_id;\nconst openQuestions = Array.isArray(response?.report?.open_questions) ? response.report.open_questions : [];\nconst blockViolations = Array.isArray(response?.report?.block_violations) ? response.report.block_violations : [];\n\nreturn [{ json: {\n  status,\n  chatId,\n  profile_id: input.profile_id || input.profileId,\n  userId: input.userId,\n  program_id: response.program_id || null,\n  error_message: response.error || response.message || null,\n  open_questions: openQuestions,\n  block_violations: blockViolations,\n  raw: response\n}}];"
+      }
+    },
+    {
+      "id": "node-status-switch",
+      "name": "Status Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [900, 400],
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "id": "rule-ship",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "ship",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 0
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "id": "rule-regenerate",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "regenerate",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+                "conditions": [
+                  {
+                    "id": "rule-refuse",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "refuse_and_ask",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "outputIndex": 1
+            }
+          ]
+        },
+        "fallbackOutput": 2
+      }
+    },
+    {
+      "id": "node-send-success",
+      "name": "Send Success Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Your new program is ready! Open it in the Mini App to see this week's sessions.\",\n  \"parse_mode\": \"HTML\"\n}",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        }
+      }
+    },
+    {
+      "id": "node-log-soft-fail",
+      "name": "Log Soft Fail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 400],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/error_logs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"source\": \"phase4-program-generator-edgefn\",\n  \"error_type\": \"soft_fail\",\n  \"error_message\": \"status={{ $json.status }}\",\n  \"context\": {{ JSON.stringify({ status: $json.status, open_questions: $json.open_questions, block_violations: $json.block_violations }) }}\n}",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        },
+        "onError": "continueRegularOutput"
+      }
+    },
+    {
+      "id": "node-send-soft-fail",
+      "name": "Send Soft Fail Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 400],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"I need a bit more info before I can build this — can I ask a couple questions?\",\n  \"parse_mode\": \"HTML\"\n}",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        }
+      }
+    },
+    {
+      "id": "node-log-hard-fail",
+      "name": "Log Hard Fail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 600],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/error_logs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Authorization", "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"user_id\": \"{{ $json.userId }}\",\n  \"source\": \"phase4-program-generator-edgefn\",\n  \"error_type\": \"edge_fn_error\",\n  \"error_message\": \"{{ $json.error_message || 'unknown_error' }}\",\n  \"context\": {{ JSON.stringify({ raw: $json.raw }) }}\n}",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        },
+        "onError": "continueRegularOutput"
+      }
+    },
+    {
+      "id": "node-send-hard-fail",
+      "name": "Send Hard Fail Message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 600],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"chat_id\": {{ $json.chatId }},\n  \"text\": \"Sorry — I hit an error generating your program. Try again in a minute, or type /help.\",\n  \"parse_mode\": \"HTML\"\n}",
+        "options": {
+          "response": { "response": { "responseFormat": "json" } }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Program Generator Input": {
+      "main": [[{ "node": "Call generate-program Edge Fn", "type": "main", "index": 0 }]]
+    },
+    "Call generate-program Edge Fn": {
+      "main": [[{ "node": "Merge Context", "type": "main", "index": 0 }]]
+    },
+    "Merge Context": {
+      "main": [[{ "node": "Status Switch", "type": "main", "index": 0 }]]
+    },
+    "Status Switch": {
+      "main": [
+        [{ "node": "Send Success Message", "type": "main", "index": 0 }],
+        [{ "node": "Log Soft Fail", "type": "main", "index": 0 }],
+        [{ "node": "Log Hard Fail", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Soft Fail": {
+      "main": [[{ "node": "Send Soft Fail Message", "type": "main", "index": 0 }]]
+    },
+    "Log Hard Fail": {
+      "main": [[{ "node": "Send Hard Fail Message", "type": "main", "index": 0 }]]
+    }
+  },
+  "staticData": null,
+  "tags": ["phase4", "bot", "program-generator", "edge-fn-wrapper"],
+  "triggerCount": 0,
+  "updatedAt": "2026-04-15T00:00:00.000Z",
+  "versionId": "1"
+}

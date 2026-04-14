@@ -15,7 +15,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation** - Supabase schema, RLS, auth, and 2,500-exercise RAG database with HNSW-indexed embeddings (completed 2026-03-20)
 - [x] **Phase 2: Bot + Program Generation** - Telegram bot with onboarding, AI workout program generation, and operational infrastructure (completed 2026-03-21)
 - [ ] **Phase 3: Mini App + Workout Loop** - React Mini App with full daily workout session experience
-- [ ] **Phase 4: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation
+- [ ] **Phase 4: Quality-First Program Generation Pipeline** - Replace monolithic n8n generator with deterministic-first Edge Function pipeline (14 hard gates + 4 judged checks, dev on Max/Opus, prod on free models)
+- [ ] **Phase 5: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation
 
 ## Phase Details
 
@@ -73,16 +74,31 @@ Plans:
 Plans:
 - [x] 03-01-PLAN.md — Test infrastructure (pin guard, quick/full aggregators, regex parser tests, SQL harness stubs)
 - [x] 03-02-PLAN.md — Server primitives (migrations 006–010: rest_timers, current_exercise_id, get_recommended_weight, finalize_workout_session, pg_cron dispatcher + telegram-notify Edge Function)
-- [ ] 03-03-PLAN.md — Mini App scaffold (React 18 + Vite 5 + Tailwind 3 + sdk-react 2.0.25, auth bootstrap, ThemeBridge, router shell, tests)
-- [ ] 03-04-PLAN.md — Dashboard page (TGMA-02, shadcn primitives, useToday/useStreak hooks, START flow)
-- [ ] 03-05-PLAN.md — Active Workout page (WKCO-01/03/04/05/06/07 + TGMA-04, optimistic set logging, rest timer sheet, auto-progression pre-fill, finish flow with PR detection, Realtime subscription for coach swaps)
-- [ ] 03-06-PLAN.md — Exercise Library + Workout History pages (TGMA-03, TGMA-05, hybrid search, detail sheet with sparkline, reverse-chron history with PR badges, session detail drill-down)
-- [ ] 03-07-PLAN.md — n8n workflows (WKCO-02/04: set-log handler with regex + LLM fallback, coach-swap handler with MEDIUM-tier reasoning, phase2-message-router patch)
+- [x] 03-03-PLAN.md — Mini App scaffold (React 18 + Vite 5 + Tailwind 3 + sdk-react 2.0.25, auth bootstrap, ThemeBridge, router shell, tests)
+- [x] 03-04-PLAN.md — Dashboard page (TGMA-02, shadcn primitives, useToday/useStreak hooks, START flow)
+- [x] 03-05-PLAN.md — Active Workout page (WKCO-01/03/04/05/06/07 + TGMA-04, optimistic set logging, rest timer sheet, auto-progression pre-fill, finish flow with PR detection, Realtime subscription for coach swaps)
+- [x] 03-06-PLAN.md — Exercise Library + Workout History pages (TGMA-03, TGMA-05, hybrid search, detail sheet with sparkline, reverse-chron history with PR badges, session detail drill-down)
+- [x] 03-07-PLAN.md — n8n workflows (WKCO-02/04: set-log handler with regex + LLM fallback, coach-swap handler with MEDIUM-tier reasoning, phase2-message-router patch)
 - [ ] 03-08-PLAN.md — E2E verification + deployment (Playwright against mocks, deploy-phase-3.sh, manual verification checklist, human sign-off checkpoint)
 
-### Phase 4: Nutrition, Progress, and Intelligence
+### Phase 4: Quality-First Program Generation Pipeline
+**Goal**: Replace the monolithic n8n program generator with a decomposed, deterministic-first Supabase Edge Function pipeline — enforceable by a 14-gate rubric + 4 categorical judged checks, runnable on free-tier LLMs by default
+**Depends on**: Phase 3 (Mini App workout loop must exist to consume generated programs)
+**Requirements**: (new — to be added to PROJECT.md) QUAL-01..QUAL-06 covering rubric coverage, golden-profile pass rate, cost ceiling, latency, refusal UX, trainer sign-off
+**Success Criteria** (what must be TRUE):
+  1. All 14 hard gates pass on all 5 golden profiles using a free-tier LLM (Gemini 2.5 Flash / GPT-4.1-mini)
+  2. End-to-end program generation costs <$0.15/run on free tier, <$0.50/run with MEDIUM fallback
+  3. `scripts/eval-program.ts` runs the full rubric locally against any program JSON in <2s, with dual transport (Claude Agent SDK for dev / OpenRouter for prod)
+  4. `deno test` for the Edge Function passes without hitting any live service (mocked LLM + DB)
+  5. Pablo's onboarding webhook is flipped from n8n (`7kolITvyVvrTN9UO`) to the Edge Function, generates a program end-to-end, and a session is playable in the existing workout-loop UI
+**Plans**: 1 (to start — streams A–E may fan out into further plans as work proceeds)
+
+Plans:
+- [x] 04-01-PLAN.md — Streams A (rubric/eval harness), B (deterministic tables), C (golden profiles), D (Edge Function pipeline), E (integration) — see `phases/04-quality-pipeline/04-01-PLAN.md` for detailed task list and current Stream A/B partial implementation status
+
+### Phase 5: Nutrition, Progress, and Intelligence
 **Goal**: The daily feedback loop is complete — user can track meals, see macro progress, review weight and strength trends, receive weekly AI check-ins, and be reminded by automated n8n workflows
-**Depends on**: Phase 3
+**Depends on**: Phase 4
 **Requirements**: NUTR-01, NUTR-02, NUTR-03, NUTR-04, RCPE-01, RCPE-02, RCPE-03, PROG-01, PROG-02, PROG-03, PROG-04, PROG-05, AINT-01, AINT-02, AINT-03, AUTO-01, AUTO-02, AUTO-03, TGMA-06, TGMA-07, TGMA-08, TGMA-09, TGMA-10
 **Success Criteria** (what must be TRUE):
   1. User can log a meal via natural language in Telegram and macros are resolved against USDA FoodData Central API (not LLM estimation); daily macro summary shows consumed vs target
@@ -95,11 +111,12 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-03-20 |
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
-| 3. Mini App + Workout Loop | 0/8 | Not started | - |
-| 4. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |
+| 3. Mini App + Workout Loop | 7/8 | Executing   | - |
+| 4. Quality-First Program Generation Pipeline | 0/1+ | Planning (Stream A+B partial) | - |
+| 5. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

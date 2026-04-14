@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-04-10T13:50:25.470Z"
-last_activity: 2026-04-10
+stopped_at: Completed 04-02-PLAN.md (Stream B tables — 28/28 tests green)
+last_updated: "2026-04-14T21:55:00.000Z"
+last_activity: 2026-04-14 -- Phase 04 Plan 02 complete
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 2
-  total_plans: 19
-  completed_plans: 13
-  percent: 68
+  total_plans: 24
+  completed_plans: 20
+  percent: 83
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-20)
 
 **Core value:** Personalized, science-based workout program that adapts weekly based on logged performance, RPE feedback, and recovery signals — replacing the need for a human personal trainer
-**Current focus:** Phase 03 — mini-app-workout-loop
+**Current focus:** Phase 04 — quality-pipeline
 
 ## Current Position
 
-Phase: 03 (mini-app-workout-loop) — EXECUTING
-Plan: 3 of 8
-Status: Ready to execute
-Last activity: 2026-04-10
+Phase: 04 (quality-pipeline) — EXECUTING
+Plan: 1 of 5
+Status: Executing Phase 04
+Last activity: 2026-04-14 -- Phase 04 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -112,8 +112,34 @@ None yet.
 ### Blockers/Concerns
 
 - MEV/MRV constants table values need sourcing from training science literature during Phase 2 planning
-- USDA API food name matching quality for non-English/branded foods needs validation during Phase 4 implementation
+- USDA API food name matching quality for non-English/branded foods needs validation during Phase 5 implementation (was Phase 4)
 - OpenRouter per-key credit limit configuration needs verification against current dashboard during Phase 2
+- Phase 4 renumber (2026-04-14): old "Phase 4 Nutrition" → Phase 5. New Phase 4 is "Quality-First Program Generation Pipeline". QUALITY-FRAMEWORK.md + ULTRATHINK-FRAMEWORK.md confirmed present at `.planning/` root. Full GSD retrofit (CONTEXT / RESEARCH / 04-01..04-05 PLANs / 04-01 SUMMARY / VERIFICATION / VALIDATION) completed 2026-04-14 — future streams now tracked via GSD commands.
+
+### Phase 04 — GSD retrofit completed (2026-04-14)
+
+All artifacts now live under `.planning/phases/04-quality-pipeline/`:
+
+- 04-CONTEXT.md — phase framing + 6 locked decisions + success criteria
+- 04-RESEARCH.md — problem statement, option space, sport-science source table, LLM-architecture decisions
+- 04-01-PLAN.md — Stream A rubric & eval harness — **status: completed (2026-04-14)**
+- 04-02-PLAN.md — Stream B deterministic tables — **status: completed (2026-04-14)** — 28/28 Deno tests green
+- 04-03-PLAN.md — Stream C golden profiles — status: pending
+- 04-04-PLAN.md — Stream D Edge Function decomposition — status: pending
+- 04-05-PLAN.md — Stream E production integration — status: pending
+- 04-01-SUMMARY.md — Stream A retrofit summary
+- 04-VERIFICATION.md — 1/5 plans VERIFIED (Stream A), rest pending
+- 04-VALIDATION.md — Nyquist-compliant, 6/6 QUAL reqs have automated verify
+
+Implementation state:
+
+- Stream A: COMPLETE — 29/29 Deno tests green, eval CLI 14/14 on fixture in 2ms
+- Stream B: COMPLETE — B1 volume-landmarks ✅, B2 scaffold ✅, B3 split-selection ✅, B4 contraindications ✅, B5 progression ✅, B6 injury-tags ✅, B7 tables.test.ts ✅ (28/28)
+- Streams C/D/E: not started
+- Code under `supabase/functions/_shared/rubric/` and `supabase/functions/_shared/tables/`
+- Deno installed at `C:\Users\Administrator\.deno\bin\deno.exe`
+
+Requirements added (2026-04-14): QUAL-01..QUAL-06 in REQUIREMENTS.md v1 section.
 
 ## Session Continuity
 

@@ -121,3 +121,64 @@ Replaces the monolithic n8n Sonnet-4 program generator with a 7-step Deno Edge F
 
 - All 11 listed `created` files exist and were committed across 12 conventional commits (`b4a0d4d`, `0c7aa65`, `103d633`, `2e62ae5`, `ec2c4e5`, `88f14ef`, `bb9355a`, `aefcc7e`, `3e6e0c4`, `2e46347`, `83d74e2`, `acd5dd8`).
 - `deno test ... supabase/functions/_shared supabase/functions/generate-program` → 122/0 confirmed at commit-time.
+
+## Gap closure (2026-04-15)
+
+Closed both Known Gaps flagged above so Stream E (04-05) gets a clean
+production cutover. Worked directly on master.
+
+### What was fixed
+
+- **Production whitelist loader** — new `supabase/functions/generate-program/whitelist.ts`
+  exports `loadWhitelist(supabase, equipment)` that queries `public.exercises`
+  filtered by `is_active=true` and `equipment_required &&` the user's equipment
+  (bodyweight always included). Maps DB columns (`muscle_group_primary`,
+  `muscle_groups_secondary`, `equipment_required`, `category`) to the picker's
+  `Exercise` shape. DB `category='compound'` collapses to `compound_primary`;
+  anything else to `isolation` (planVolume re-sorts, so this is safe for v1).
+- **Production entrypoint wiring** — `import.meta.main` no longer passes
+  `whitelist: []`. It clones the request body, fetches `equipment_access` from
+  `user_profiles`, calls `loadWhitelist`, and hands the resulting array to
+  `handleRequest`. Failure logs and falls through to an empty whitelist rather
+  than crashing the server.
+- **`workout_exercises` persistence** — `persistProgram` now captures the
+  session ids returned from the `workout_sessions` insert, keys them by
+  `week_number:session_number`, and builds one `workout_exercises` row per
+  exercise per session. Each row carries the real FK `exercise_id` (the picker
+  was already pulling from `whitelist` — the rows just weren't being persisted).
+  `order_in_session` is 1-indexed by picker order; `target_rpe` derived from
+  `rir` (`10 - rir`, floor 5); `target_sets`, `target_reps_min/max`,
+  `rest_seconds`, `tempo` all forwarded from the plan.
+- **Atomic rollback extended** — on `workout_exercises` insert failure, the
+  persistence path deletes sessions by `program_id` then the program row,
+  leaving zero partial rows.
+- **No changes to `_shared/rubric/` or `_shared/tables/`** (sealed).
+  `pickExercises` (`steps/03-pick-exercises.ts`) was not modified — it already
+  uses real whitelist ids via `chosen.id`; the gap was purely on the
+  persistence side.
+
+### New test counts
+
+- `whitelist.test.ts` — 7 new tests (query shape, bodyweight always-on,
+  dedup, row→Exercise mapping, NULL tolerance, error propagation, empty input).
+- `index.test.ts` — 2 new tests (workout_exercises persisted with real FK +
+  real session_id; workout_exercises insert failure rolls back everything).
+- Full suite: **131 passed, 0 failed** (was 122/0 at plan close).
+
+### Gap-closure commits
+
+- `f494efc` feat(04-04-gap): add production whitelist loader for generate-program
+- `5511226` test(04-04-gap): failing tests for workout_exercises persistence
+- `19db022` feat(04-04-gap): persist workout_exercises + wire production whitelist
+
+### Remaining gaps
+
+- `workout_exercises.exercise_id` now FK-satisfies only if the whitelist came
+  from `public.exercises`. Tests use `fullWhitelist()` (synthetic ids) — the
+  stub Supabase client doesn't enforce FKs, so the test green light does not
+  guarantee prod DB acceptance. Live smoke via Stream E is still required.
+- `target_weight_kg` is not populated — Step 5's `load_pct` is a fraction, and
+  we don't have the user's current 1RM stored on `ProgramExercise` at the
+  persistence layer. Leaving weight derivation to the active-workout flow for v1.
+- `tdee` duplication (orchestrator vs computeNutrition), `pickExercises`
+  silent slot-drop on no-alt, and Deno 2.x compatibility remain as noted.

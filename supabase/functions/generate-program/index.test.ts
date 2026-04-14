@@ -149,11 +149,11 @@ function makeStubSupabase(opts: {
         },
         delete() {
           return {
-            eq(_col: string, val: unknown) {
-              // Mark the row as deleted for atomicity assertions.
+            eq(col: string, val: unknown) {
+              // Delete rows in `table` whose column `col` equals `val`.
               for (const r of inserted) {
                 if (r.table === table) {
-                  r.rows = r.rows.filter((x) => (x as { id?: unknown }).id !== val);
+                  r.rows = r.rows.filter((x) => (x as Record<string, unknown>)[col] !== val);
                 }
               }
               return Promise.resolve({ data: null, error: null });
@@ -234,6 +234,69 @@ Deno.test('index: ship → 200, program + sessions persisted', async () => {
       assertEquals((row as { program_id: string }).program_id, programId);
     }
   }
+});
+
+Deno.test('index: ship → workout_exercises persisted with real exercise_id FK', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 200);
+  const body = await r.json();
+  assertEquals(body.ship, 'ship');
+
+  const sessionInserts = stub.inserted.filter((i) => i.table === 'workout_sessions');
+  const exerciseInserts = stub.inserted.filter((i) => i.table === 'workout_exercises');
+  assert(exerciseInserts.length >= 1, 'at least one workout_exercises insert');
+
+  // Collect all session_ids that were inserted.
+  const sessionIds = new Set<string>();
+  for (const ins of sessionInserts) {
+    for (const row of ins.rows) {
+      sessionIds.add((row as { id: string }).id);
+    }
+  }
+
+  // Every workout_exercises row should reference a real session_id and carry
+  // an exercise_id drawn from the whitelist (fullWhitelist ids).
+  const whitelistIds = new Set(fullWhitelist().map((e) => e.id));
+  let totalExerciseRows = 0;
+  for (const ins of exerciseInserts) {
+    for (const row of ins.rows) {
+      const r = row as { session_id: string; exercise_id: string; order_in_session: number; target_sets: number; target_reps_min: number; target_reps_max: number };
+      assert(sessionIds.has(r.session_id), `session_id ${r.session_id} in inserted sessions`);
+      assert(whitelistIds.has(r.exercise_id), `exercise_id ${r.exercise_id} is a real whitelist uuid`);
+      assert(typeof r.order_in_session === 'number', 'order_in_session set');
+      assert(r.target_sets > 0, 'target_sets populated');
+      assert(r.target_reps_min > 0, 'target_reps_min populated');
+      assert(r.target_reps_max >= r.target_reps_min, 'target_reps_max >= min');
+      totalExerciseRows++;
+    }
+  }
+  assert(totalExerciseRows > 0, 'workout_exercises rows persisted');
+});
+
+Deno.test('index: workout_exercises insert failure → 500, all rows rolled back', async () => {
+  const stub = makeStubSupabase({
+    authUserId: 'user-1',
+    profile: validProfile,
+    failOnTable: 'workout_exercises',
+  });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 500);
+  // All persisted rows should be rolled back.
+  const remainingPrograms = stub.inserted.filter((i) => i.table === 'workout_programs' && i.rows.length > 0);
+  const remainingSessions = stub.inserted.filter((i) => i.table === 'workout_sessions' && i.rows.length > 0);
+  const remainingExercises = stub.inserted.filter((i) => i.table === 'workout_exercises' && i.rows.length > 0);
+  assertEquals(remainingPrograms.length, 0, 'program row rolled back');
+  assertEquals(remainingSessions.length, 0, 'session rows rolled back');
+  assertEquals(remainingExercises.length, 0, 'no workout_exercises rows persisted');
 });
 
 Deno.test('index: regenerate → 200, NO partial rows persisted (atomicity)', async () => {

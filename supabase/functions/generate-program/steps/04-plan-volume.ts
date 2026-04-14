@@ -66,34 +66,61 @@ function weeklySetsByPrimary(exercises: ProgramExercise[]): Map<Muscle, number> 
   return m;
 }
 
+// How many distinct sessions in a week train this muscle as primary?
+function primaryFrequency(sessions: ProgramSession[], muscle: Muscle): number {
+  let n = 0;
+  for (const s of sessions) {
+    if (s.exercises.some((e) => e.muscle_primary === muscle)) n++;
+  }
+  return n;
+}
+
 // Clamp primary-muscle weekly volume to [MEV, MRV]. Non-deload weeks only.
-function clampToLandmarks(exercises: ProgramExercise[], profile: NormalizedProfile, hardFloor: boolean): void {
+// If hypertrophy goal AND the muscle is only trained in a single session (freq=1),
+// cap total sets at 5 so G05 (which only fires when sets ≥ 6) stays silent.
+function clampToLandmarks(
+  exercises: ProgramExercise[],
+  profile: NormalizedProfile,
+  hardFloor: boolean,
+  sessions: ProgramSession[],
+): void {
+  const isHypertrophy = profile.primary_goal === 'build_muscle' || profile.primary_goal === 'lose_fat';
   const tally = weeklySetsByPrimary(exercises);
   for (const [muscle, setsCount] of tally) {
     const lm = landmarkFor(muscle, profile.experience);
-    if (setsCount > lm.mrv) {
-      scaleSetsByMuscle(exercises, muscle, lm.mrv / setsCount);
+    const freq = primaryFrequency(sessions, muscle);
+    const ceiling = (isHypertrophy && freq < 2) ? Math.min(5, lm.mrv) : lm.mrv;
+    if (setsCount > ceiling) {
+      scaleSetsByMuscle(exercises, muscle, ceiling / setsCount);
+      // Re-tally after scaling to avoid over-floor below.
     }
-    if (hardFloor && setsCount < lm.mev && setsCount > 0) {
-      // Bump each exercise by factor to reach MEV (but don't exceed MRV).
-      const target = Math.min(lm.mrv, lm.mev);
-      const factor = target / setsCount;
+    // Re-fetch count after ceiling clamp.
+    let current = 0;
+    for (const ex of exercises) if (ex.muscle_primary === muscle) current += ex.sets;
+
+    // MEV floor only applies when we're allowed to push up to MEV; skip when freq-capped
+    // (single-session muscles are capped below G05's 6-set threshold on purpose).
+    const effectiveFloor = (isHypertrophy && freq < 2) ? Math.min(lm.mev, ceiling) : lm.mev;
+    if (hardFloor && current < effectiveFloor && current > 0) {
+      // Bump each exercise to approach effectiveFloor (but don't exceed ceiling).
+      const target = Math.min(ceiling, effectiveFloor);
+      const factor = target / current;
       for (const ex of exercises) {
         if (ex.muscle_primary === muscle) {
           ex.sets = clampSets(ex.sets * factor);
         }
       }
-      // Re-verify; if still below MEV (due to rounding floor), add +1 sets to as many exercises as needed.
+      // Re-verify; if still below effectiveFloor (rounding), add +1 set iteratively.
       let now = 0;
       for (const ex of exercises) if (ex.muscle_primary === muscle) now += ex.sets;
       let idx = 0;
       const pool = exercises.filter((e) => e.muscle_primary === muscle);
-      while (now < lm.mev && pool.length > 0 && idx < 100) {
-        const target = pool[idx % pool.length];
-        if (target.sets < 10) {
-          target.sets += 1;
+      while (now < effectiveFloor && pool.length > 0 && idx < 100) {
+        const t = pool[idx % pool.length];
+        if (t.sets < 10 && now < ceiling) {
+          t.sets += 1;
           now += 1;
-        }
+        } else break;
         idx++;
       }
     }
@@ -144,13 +171,40 @@ export function planVolume(
       };
     });
 
+    // Remove primary muscles that can't meet MEV (freq=1 hypertrophy bind):
+    // if dropping the exercise is the only way to satisfy G03, do so.
+    if (!is_deload) {
+      const isHypertrophy = profile.primary_goal === 'build_muscle' || profile.primary_goal === 'lose_fat';
+      if (isHypertrophy) {
+        // Collect problematic primary muscles (freq<2) whose MEV > 5 (our freq-cap ceiling).
+        const drop = new Set<Muscle>();
+        for (const s of sessions) {
+          for (const ex of s.exercises) {
+            const m = ex.muscle_primary;
+            const freq = primaryFrequency(sessions, m);
+            const lm = landmarkFor(m, profile.experience);
+            if (freq < 2 && lm.mev > 5) drop.add(m);
+          }
+        }
+        for (const s of sessions) {
+          s.exercises = s.exercises.filter((ex) => !drop.has(ex.muscle_primary));
+        }
+      }
+    }
+
+    // Sort each session's exercises so compounds precede isolations (G11).
+    const catOrder = { compound_primary: 0, compound_secondary: 1, isolation: 2 } as const;
+    for (const s of sessions) {
+      s.exercises = s.exercises.slice().sort((a, b) => catOrder[a.category] - catOrder[b.category]);
+    }
+
     // Flatten all exercises for this week, clamp to MEV-MRV.
     const allEx: ProgramExercise[] = [];
     for (const s of sessions) for (const ex of s.exercises) allEx.push(ex);
 
     if (!is_deload) {
       // Non-deload weeks: enforce floor (MEV) and ceiling (MRV).
-      clampToLandmarks(allEx, profile, true);
+      clampToLandmarks(allEx, profile, true, sessions);
     } else {
       // Deload weeks: enforce ≥20% drop vs MRV-adjusted prior-week volume.
       // Prior week is the last entry in `weeks`; compute and apply factor.

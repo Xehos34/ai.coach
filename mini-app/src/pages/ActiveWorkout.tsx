@@ -103,7 +103,7 @@ export default function ActiveWorkout() {
   }, [currentExercise?.target_reps_min]);
 
   if (isLoading || !session || !currentExercise) {
-    return <div className="p-4 text-lg">Loading session…</div>;
+    return <div className="p-4 text-lg text-t2">Loading session…</div>;
   }
 
   const setsLogged = currentExercise.workout_sets.filter(
@@ -158,11 +158,12 @@ export default function ActiveWorkout() {
 
   return (
     <div className="flex flex-col min-h-screen pb-20">
-      <header className="sticky top-0 z-10 bg-background border-b p-4 flex items-center justify-between">
-        <div className="text-lg font-bold">
-          Exercise {exerciseIdx + 1} / {session.workout_exercises.length}
+      <header className="sticky top-0 z-10 bg-bg border-b border-stroke p-4 flex items-center justify-between">
+        <div className="text-lg font-bold text-t1">
+          Exercise <span className="font-display">{exerciseIdx + 1}</span> /{' '}
+          <span className="font-display">{session.workout_exercises.length}</span>
         </div>
-        <div className="text-lg tabular-nums">
+        <div className="text-lg tabular-nums font-display text-t1">
           {elapsedMin}:{elapsedSec.toString().padStart(2, '0')}
         </div>
       </header>
@@ -179,11 +180,11 @@ export default function ActiveWorkout() {
         />
       </main>
 
-      <footer className="fixed bottom-16 left-0 right-0 p-4 bg-background border-t">
+      <footer className="fixed bottom-16 left-0 right-0 p-4 bg-bg border-t border-stroke">
         <button
           type="button"
           onClick={() => setShowFinishDialog(true)}
-          className="w-full min-h-14 rounded-lg bg-primary text-primary-foreground text-xl font-bold"
+          className="w-full min-h-14 rounded-lg bg-teal text-[color:var(--primary-foreground)] text-xl font-bold"
         >
           Finish workout
         </button>

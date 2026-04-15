@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Bed, Flame, Hand, Play } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/features/dashboard/useToday';
 import { useStreak } from '@/features/dashboard/useStreak';
@@ -12,6 +13,13 @@ interface AuthUser {
   id: string;
   first_name?: string;
 }
+
+const ICON_PROPS = {
+  'aria-hidden': true,
+  strokeWidth: 1.8,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+};
 
 function DashboardSkeleton() {
   return (
@@ -69,46 +77,59 @@ export default function Dashboard() {
 
   return (
     <div className="p-4 pt-8 space-y-6">
-      <h1 className="text-3xl font-bold">{greeting}</h1>
+      <h1 className="text-3xl font-bold text-t1">{greeting}</h1>
 
       {(state.state === 'scheduled' || state.state === 'in_progress') && (
         <Card>
           <CardContent className="p-6 space-y-4">
-            <div className="text-xs uppercase tracking-wider text-muted-foreground">TODAY</div>
-            <h2 className="text-xl font-bold">
-              Day {state.session.day_number}: {state.session.day_name}
+            <div className="text-xs uppercase tracking-wider text-t2">TODAY</div>
+            <h2 className="text-xl font-bold text-t1">
+              Day <span className="font-display">{state.session.day_number}</span>: {state.session.day_name}
             </h2>
-            <p className="text-base">{state.exerciseCount} exercises</p>
-            <p className="text-base">~{estimateMinutes(state.exerciseCount)} min</p>
+            <p className="text-base text-t2">
+              <span className="font-display text-t1">{state.exerciseCount}</span> exercises
+            </p>
+            <p className="text-base text-t2">
+              ~<span className="font-display text-t1">{estimateMinutes(state.exerciseCount)}</span> min
+            </p>
             <Button
-              className="w-full min-h-14 text-base font-bold"
+              className="w-full min-h-14 text-base font-bold inline-flex items-center justify-center gap-2"
               onClick={async () => {
                 await startSession(state.session.id);
                 navigate(`/workout/${state.session.id}`);
               }}
             >
-              {state.state === 'in_progress' ? 'RESUME ▶' : 'START ▶'}
+              {state.state === 'in_progress' ? 'RESUME' : 'START'}
+              <Play className="h-5 w-5" {...ICON_PROPS} />
             </Button>
           </CardContent>
         </Card>
       )}
 
       {(state.state === 'scheduled' || state.state === 'in_progress') && (
-        <div className="text-xs text-muted-foreground space-y-1">
-          <p>
-            Week {state.program.current_week ?? 1}/{state.program.weeks_duration} · 🔥{' '}
-            {streak.data ?? 0}
+        <div className="text-xs text-t2 space-y-1">
+          <p className="inline-flex items-center gap-1.5">
+            <span>
+              Week <span className="font-display text-t1">{state.program.current_week ?? 1}</span>
+              /<span className="font-display text-t1">{state.program.weeks_duration}</span>
+            </span>
+            <span aria-hidden="true">·</span>
+            <Flame className="h-3.5 w-3.5 text-orange" {...ICON_PROPS} />
+            <span className="font-display text-t1">{streak.data ?? 0}</span>
           </p>
         </div>
       )}
 
       {state.state === 'rest' && (
-        <Card className="bg-muted">
+        <Card className="bg-elevated">
           <CardContent className="p-6 space-y-2">
-            <h2 className="text-xl font-bold">🛌 Rest day</h2>
-            <p className="text-base">Next: tomorrow — {state.nextDay}</p>
+            <h2 className="text-xl font-bold text-t1 inline-flex items-center gap-2">
+              <Bed className="h-5 w-5 text-teal" {...ICON_PROPS} />
+              Rest day
+            </h2>
+            <p className="text-base text-t2">Next: tomorrow — {state.nextDay}</p>
             <a
-              className="text-[color:var(--primary)] underline text-sm"
+              className="text-teal underline text-sm"
               href="#ad-hoc"
             >
               Log ad-hoc workout
@@ -120,8 +141,8 @@ export default function Dashboard() {
       {state.state === 'generating' && (
         <Card>
           <CardContent className="p-6 space-y-2">
-            <h2 className="text-xl font-bold">Building your program…</h2>
-            <p className="text-base">This usually takes about 30 seconds</p>
+            <h2 className="text-xl font-bold text-t1">Building your program…</h2>
+            <p className="text-base text-t2">This usually takes about 30 seconds</p>
           </CardContent>
         </Card>
       )}
@@ -129,9 +150,9 @@ export default function Dashboard() {
       {state.state === 'ready' && (
         <Card>
           <CardContent className="p-6 space-y-3">
-            <h2 className="text-xl font-bold">Your program is ready</h2>
-            <p className="text-base">
-              {state.program.weeks_duration} weeks · {state.program.program_name}
+            <h2 className="text-xl font-bold text-t1">Your program is ready</h2>
+            <p className="text-base text-t2">
+              <span className="font-display text-t1">{state.program.weeks_duration}</span> weeks · {state.program.program_name}
             </p>
             <Button className="w-full min-h-12 text-base font-bold">Review program</Button>
           </CardContent>
@@ -141,15 +162,19 @@ export default function Dashboard() {
       {state.state === 'no_program' && (
         <Card>
           <CardContent className="p-6 space-y-3">
-            <h2 className="text-xl font-bold">Welcome 👋</h2>
-            <p className="text-base">
+            <h2 className="text-xl font-bold text-t1 inline-flex items-center gap-2">
+              Welcome
+              <Hand className="h-5 w-5 text-teal" {...ICON_PROPS} />
+            </h2>
+            <p className="text-base text-t2">
               Let's build your personalized training program. Takes about 90 seconds.
             </p>
             <Button
-              className="w-full min-h-14 text-base font-bold"
+              className="w-full min-h-14 text-base font-bold inline-flex items-center justify-center gap-2"
               onClick={() => navigate('/onboarding')}
             >
-              Build my program ▶
+              Build my program
+              <Play className="h-5 w-5" {...ICON_PROPS} />
             </Button>
           </CardContent>
         </Card>

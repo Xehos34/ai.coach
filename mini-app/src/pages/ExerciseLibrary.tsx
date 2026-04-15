@@ -15,11 +15,11 @@ export default function ExerciseLibrary() {
 
   return (
     <div className="p-4 pb-20">
-      <h1 className="text-3xl font-bold mb-4">Exercises</h1>
+      <h1 className="text-3xl font-bold mb-4 text-t1">Exercises</h1>
       <ExerciseSearchInput value={query} onChange={setQuery} />
       <div className="mt-4 space-y-2">
         {query.trim().length === 0 && (
-          <p className="text-base text-muted-foreground text-center py-8">
+          <p className="text-base text-t2 text-center py-8">
             Search to explore the library
           </p>
         )}
@@ -31,7 +31,7 @@ export default function ExerciseLibrary() {
           </>
         )}
         {!isLoading && query && data.length === 0 && (
-          <p className="text-base text-muted-foreground text-center py-8">No exercises match</p>
+          <p className="text-base text-t2 text-center py-8">No exercises match</p>
         )}
         {!isError &&
           data.map((ex) => (
@@ -41,8 +41,8 @@ export default function ExerciseLibrary() {
               className="cursor-pointer min-h-14"
             >
               <CardContent className="p-3">
-                <div className="text-base font-bold">{ex.name}</div>
-                <div className="text-xs text-muted-foreground">{ex.muscle_group_primary}</div>
+                <div className="text-base font-bold text-t1">{ex.name}</div>
+                <div className="text-xs text-t2">{ex.muscle_group_primary}</div>
               </CardContent>
             </Card>
           ))}

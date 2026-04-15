@@ -192,7 +192,11 @@ describe('ActiveWorkout page', () => {
 
   it('Test 1 (renders current exercise): shows "Exercise 1 / 2" header and first exercise name', () => {
     renderPage();
-    expect(screen.getByText('Exercise 1 / 2')).toBeInTheDocument();
+    expect(
+      screen.getByText((_, node) =>
+        (node?.textContent ?? '').replace(/\s+/g, ' ').trim() === 'Exercise 1 / 2'
+      )
+    ).toBeInTheDocument();
     expect(screen.getByText('Bench Press')).toBeInTheDocument();
   });
 

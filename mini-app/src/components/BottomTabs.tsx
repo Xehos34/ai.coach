@@ -14,7 +14,7 @@ export function BottomTabs() {
   const { pathname } = useLocation();
   if (HIDDEN_ROUTES.some((r) => pathname.startsWith(r))) return null;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stroke bg-raised pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid h-14 max-w-screen-sm grid-cols-3">
         {tabs.map(({ to, label, icon: Icon }) => (
           <NavLink
@@ -23,13 +23,29 @@ export function BottomTabs() {
             end={to === '/'}
             className={({ isActive }) =>
               [
-                'flex min-h-10 flex-col items-center justify-center gap-1 text-xs focus:outline-none focus:ring-2 focus:ring-ring',
-                isActive ? 'text-primary' : 'text-muted-foreground',
+                'relative flex min-h-10 flex-col items-center justify-center gap-1 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-teal',
+                isActive ? 'text-teal' : 'text-t3 hover:text-t2',
               ].join(' ')
             }
           >
-            <Icon aria-hidden="true" className="h-5 w-5" />
-            <span>{label}</span>
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 left-1/2 h-[2px] w-8 -translate-x-1/2 rounded-full bg-teal"
+                  />
+                )}
+                <Icon
+                  aria-hidden="true"
+                  className="h-5 w-5"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <span>{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </div>

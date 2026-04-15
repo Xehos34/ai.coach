@@ -74,12 +74,18 @@ describe('Dashboard', () => {
 
     render(wrapper(<Dashboard />));
 
-    expect(await screen.findByText('START ▶')).toBeInTheDocument();
-    expect(screen.getByText(/Day 3: Push/)).toBeInTheDocument();
-    expect(screen.getByText('5 exercises')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /START/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Day\s*3\s*:\s*Push/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText((_, node) =>
+        (node?.textContent ?? '').replace(/\s+/g, ' ').trim() === '5 exercises'
+      )
+    ).toBeInTheDocument();
   });
 
-  it('renders "RESUME ▶" button when a session is in_progress', async () => {
+  it('renders "RESUME" button when a session is in_progress', async () => {
     mockUseToday.mockReturnValue(
       todayResult({
         state: 'in_progress',
@@ -91,10 +97,10 @@ describe('Dashboard', () => {
 
     render(wrapper(<Dashboard />));
 
-    expect(await screen.findByText('RESUME ▶')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /RESUME/ })).toBeInTheDocument();
   });
 
-  it('renders "🛌 Rest day" when no session today but program exists', async () => {
+  it('renders "Rest day" when no session today but program exists', async () => {
     mockUseToday.mockReturnValue(
       todayResult({
         state: 'rest',
@@ -105,7 +111,9 @@ describe('Dashboard', () => {
 
     render(wrapper(<Dashboard />));
 
-    expect(await screen.findByText('🛌 Rest day')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Rest day/ })
+    ).toBeInTheDocument();
     expect(screen.getByText(/Next: tomorrow — Legs/)).toBeInTheDocument();
   });
 

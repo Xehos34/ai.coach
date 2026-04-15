@@ -13,7 +13,7 @@ export default function WorkoutHistory() {
 
   return (
     <div className="p-4 pb-20">
-      <h1 className="text-3xl font-bold mb-4">History</h1>
+      <h1 className="text-3xl font-bold mb-4 text-t1">History</h1>
       {isLoading && (
         <div className="space-y-2">
           <Skeleton className="h-16 w-full" />
@@ -22,7 +22,7 @@ export default function WorkoutHistory() {
         </div>
       )}
       {!isLoading && rows.length === 0 && (
-        <p className="text-base text-muted-foreground text-center py-8">
+        <p className="text-base text-t2 text-center py-8">
           No completed workouts yet
         </p>
       )}

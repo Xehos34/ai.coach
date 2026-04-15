@@ -99,7 +99,7 @@ Plans:
 - [x] 04-03-PLAN.md — Golden profiles + trainer review cases (Stream C)
 - [x] 04-04-PLAN.md — Edge Function pipeline with LLM picker + 22-gate rubric + repair loop (Stream D)
 - [x] 04-05-PLAN.md — n8n router cutover to Edge Function (Stream E)
-- [ ] 04-06-PLAN.md — Deterministic rewrite: rip out LLM picker + clamp + repair, replace with lookup tables; shrink rubric to smoke test
+- [x] 04-06-PLAN.md — Deterministic rewrite: rip out LLM picker + clamp + repair, replace with lookup tables; shrink rubric to smoke test
 
 ### Phase 5: Nutrition, Progress, and Intelligence
 **Goal**: The daily feedback loop is complete — user can track meals, see macro progress, review weight and strength trends, receive weekly AI check-ins, and be reminded by automated n8n workflows

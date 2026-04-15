@@ -68,10 +68,10 @@ Phase 4 went through two iterations:
 - ✅ progression.ts
 - ✅ injury-tags.ts
 
-**04-03 Golden test profiles** — PARTIAL:
+**04-03 Golden test profiles** — COMPLETE:
 - ✅ 5 profile JSONs committed (01 beginner, 02 intermediate-hyp, 03 advanced-strength, 04 injured-returning, 05 pablo-real)
-- ⏳ README.md with human notes
-- ⏳ `scripts/eval-all-profiles.ts` CLI runner
+- ✅ README.md with trainer-review checklist + feedback-routing table
+- ✅ `scripts/eval-all-profiles.ts` CLI runner — 5/5 ship in ~20ms, no LLM calls
 
 **04-04 7-step Edge Function** — COMPLETE:
 - ✅ All 7 steps + orchestrator + persistence + whitelist loader
@@ -91,4 +91,4 @@ Phase 4 went through two iterations:
 
 ## Next
 
-Close 04-03 (write README.md + eval-all-profiles.ts for the 4-gate world), then run phase verification.
+Run phase verification — all 6 QUAL-* requirements now have automated verify commands and all 5 golden profiles ship on first pass.

@@ -41,9 +41,9 @@ updated: 2026-04-15
 |------|------|-------------|-----------|-------------------|--------|
 | 04-01 | 0 | QUAL-01 (4 smoke gates) | Unit (Deno) | `deno test --allow-all --no-check _shared/rubric/gates.test.ts` | VERIFIED (post-04-06) |
 | 04-02 | 0 | QUAL-02 (tables cover all enums) | Unit (Deno, exhaustive) | `deno test --allow-all --no-check _shared/tables/tables.test.ts` | VERIFIED |
-| 04-03 | 1 | QUAL-05 (5 golden profiles valid) | Schema load + rubric | `deno run … scripts/eval-all-profiles.ts` | PARTIAL (profiles committed; CLI runner + README pending) |
+| 04-03 | 1 | QUAL-05 (5 golden profiles valid) | Schema load + rubric | `deno run … scripts/eval-all-profiles.ts` | VERIFIED (5/5 ship in ~20ms) |
 | 04-04 | 2 | QUAL-04 (7-step pipeline mock E2E) | Integration (Deno, mocked LLM for step 7 only) | `deno test supabase/functions/generate-program/` | VERIFIED |
-| 04-04 | 2 | Pipeline passes smoke test for all 5 profiles | Integration | `deno run … scripts/eval-all-profiles.ts` | PENDING (awaits 04-03 runner) |
+| 04-04 | 2 | Pipeline passes smoke test for all 5 profiles | Integration | `deno run … scripts/eval-all-profiles.ts` | VERIFIED (5/5 ship) |
 | 04-05 | 3 | QUAL-06 (Pablo E2E) | Smoke (live) | `bash scripts/smoke-pablo-generate.sh` | VERIFIED (live cutover complete) |
 | 04-06 | 4 | QUAL-01..04 post-pivot truth (deterministic picker, table-driven volume, no repair) | Integration (Deno) | `deno test --allow-all --no-check supabase/functions/` | VERIFIED (135 passing) |
 
@@ -92,7 +92,7 @@ Every QUAL-* requirement has an automated verify command:
 - QUAL-02 → `tables.test.ts`
 - QUAL-03 → `gates.test.ts` (shipDecision derives from smoke-gate results)
 - QUAL-04 → `generate-program/` integration tests (orchestrator.test.ts + per-step tests)
-- QUAL-05 → `eval-all-profiles.ts` (pending runner)
+- QUAL-05 → `eval-all-profiles.ts` (5/5 ship)
 - QUAL-06 → `smoke-pablo-generate.sh`
 
 Score: 6/6 requirements have an automated verify. Phase is Nyquist-compliant.

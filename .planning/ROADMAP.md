@@ -108,14 +108,20 @@ Plans:
 ### Phase 5: Generator Hygiene + Week Calendar + Dashboard v2
 **Goal**: The dashboard is a real command center — user sees the whole training week at a glance, reviews strength and volume trends, tracks recovery per muscle, and the program generator stops shipping broken programs (undated sessions, duplicate active programs).
 **Depends on**: Phase 3 (Mini App) and Phase 4 (deterministic generator)
-**Requirements**: DASH-01..DASH-07, CAL-01..CAL-03, GEN-HYG-01..GEN-HYG-03 (to be added in REQUIREMENTS.md during planning)
+**Requirements**: GEN-HYG-01, GEN-HYG-02, GEN-HYG-03, CAL-01, CAL-02, CAL-03, DASH-01, DASH-02, DASH-03, DASH-04, DASH-05, DASH-06, DASH-07, VIS-01, VIS-02, VIS-03
 **Success Criteria** (what must be TRUE):
   1. Running the program generator produces sessions with `scheduled_date` populated on every row, and any previous active program for that user is auto-archived — no more duplicate-active state
   2. Dashboard shows a Mon–Sun week calendar strip indicating each day's state (scheduled / rest / in-progress / completed) and a session can be rescheduled to another weekday via a "move to…" menu
-  3. Dashboard widgets render from real data: this-week stat tiles, 7-day volume bars, 4-week consistency heatmap, Personal Records list, Recent Workouts cards
-  4. Muscle Map shows per-muscle recovery (0–1 soreness decayed from last-session volume, ~48h half-life) via a server-side function
-  5. Visual theme (palette + typography) is applied consistently across Dashboard, Active Workout, Exercise Library, Workout History
-**Plans**: TBD (expected 5 plans)
+  3. Dashboard widgets render from real data: this-week stat strip, 7-day volume bars, 4-week consistency dot grid, Personal Records list, Recent Workouts cards, Muscle Work ranked bars (replaces v1 recovery silhouette)
+  4. Visual theme (gym-notebook v2 palette + DM Sans/Bitter typography) is applied consistently across Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs
+**Plans**: 5 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Generator hygiene (scheduled_date + auto-archive + unique partial index + backfill)
+- [ ] 05-02-PLAN.md — Dashboard SQL surface (get_dashboard_summary, get_muscle_work_7d, reschedule_session; migration 013)
+- [ ] 05-03-PLAN.md — Theme tokens + DM Sans/Bitter font loading + migrate Phase 3 pages to v2 palette
+- [ ] 05-04-PLAN.md — Week Calendar component + RescheduleSheet wired to reschedule_session
+- [ ] 05-05-PLAN.md — Dashboard v2 widgets (StatStrip, VolumeBars, MuscleWorkBars, ConsistencyHeatmap, PersonalRecordsList, RecentWorkoutsList)
 
 ### Phase 6: In-Session AI Coach
 **Goal**: During an active workout the user can ask the AI coach anything and get an answer grounded in full context — current session, last N sessions, program, profile, and the exercise knowledge base — streamed back in the Active Workout page.
@@ -163,7 +169,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
 | 3. Mini App + Workout Loop | 7/8 | Executing   | - |
 | 4. Quality-First Program Generation Pipeline | 6/6 | Complete (04-06 deterministic pivot) | 2026-04-15 |
-| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 0/TBD | Not started | - |
+| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 0/5 | Not started | - |
 | 6. In-Session AI Coach | 0/TBD | Not started | - |
 | 7. Social / XP / Leaderboard | 0/TBD | Not started | - |
 | 8. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

@@ -2,7 +2,7 @@
 // Uses a stub Supabase client; never touches a real DB.
 
 import { assertEquals, assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { handleRequest, type Deps } from './index.ts';
+import { handleRequest, normalizeAvailableDays, scheduledDateFor, type Deps } from './index.ts';
 import { mockTransport } from '../_shared/llm/transport.ts';
 import type { Exercise } from './steps/03-pick-exercises.ts';
 
@@ -346,6 +346,60 @@ Deno.test('index: missing profile_id in body → 400', async () => {
     deps(),
   );
   assertEquals(r.status, 400);
+});
+
+// ---------------------------------------------------------------------------
+// Weekday helpers (GEN-HYG-01)
+// ---------------------------------------------------------------------------
+
+Deno.test('normalizeAvailableDays: null input at freq=4 defaults to MTuThF', () => {
+  assertEquals(normalizeAvailableDays(null, 4), [1, 2, 4, 5]);
+  assertEquals(normalizeAvailableDays(undefined, 4), [1, 2, 4, 5]);
+  assertEquals(normalizeAvailableDays([], 4), [1, 2, 4, 5]);
+});
+
+Deno.test('normalizeAvailableDays: per-frequency defaults', () => {
+  assertEquals(normalizeAvailableDays(null, 3), [1, 3, 5]);
+  assertEquals(normalizeAvailableDays(null, 5), [1, 2, 3, 4, 5]);
+  assertEquals(normalizeAvailableDays(null, 6), [1, 2, 3, 4, 5, 6]);
+  assertEquals(normalizeAvailableDays(null, 2), [1, 2, 4, 5]); // fallback
+});
+
+Deno.test('normalizeAvailableDays: explicit ["sunday","wednesday"] → [0,3]', () => {
+  assertEquals(normalizeAvailableDays(['sunday', 'wednesday'], 4), [0, 3]);
+});
+
+Deno.test('normalizeAvailableDays: case-insensitive, dedups, sorts', () => {
+  assertEquals(normalizeAvailableDays(['Friday', 'MONDAY', 'monday', 'Wed'], 4), [1, 3, 5]);
+});
+
+Deno.test('normalizeAvailableDays: drops invalid, falls back when left empty', () => {
+  assertEquals(normalizeAvailableDays(['tues', 'thu'], 4), [2, 4]);
+  assertEquals(normalizeAvailableDays(['garbage', 'xyz'], 4), [1, 2, 4, 5]);
+});
+
+Deno.test('scheduledDateFor: Mon 2026-04-20 start, weekdays=[1,2,4,5], wk=1 s=1..4', () => {
+  const start = new Date('2026-04-20T00:00:00Z'); // Monday
+  const wd = [1, 2, 4, 5];
+  assertEquals(scheduledDateFor(start, wd, 1, 1), '2026-04-20');
+  assertEquals(scheduledDateFor(start, wd, 1, 2), '2026-04-21');
+  assertEquals(scheduledDateFor(start, wd, 1, 3), '2026-04-23');
+  assertEquals(scheduledDateFor(start, wd, 1, 4), '2026-04-24');
+});
+
+Deno.test('scheduledDateFor: week 2 adds 7 days', () => {
+  const start = new Date('2026-04-20T00:00:00Z');
+  const wd = [1, 2, 4, 5];
+  assertEquals(scheduledDateFor(start, wd, 2, 1), '2026-04-27');
+  assertEquals(scheduledDateFor(start, wd, 2, 4), '2026-05-01');
+});
+
+Deno.test('scheduledDateFor: start on non-Monday anchors forward', () => {
+  // Start Wed 2026-04-22; weekdays=[1 (Mon),5 (Fri)]; first Mon is 2026-04-27, first Fri is 2026-04-24.
+  const start = new Date('2026-04-22T00:00:00Z');
+  const wd = [1, 5];
+  assertEquals(scheduledDateFor(start, wd, 1, 1), '2026-04-27');
+  assertEquals(scheduledDateFor(start, wd, 1, 2), '2026-04-24');
 });
 
 Deno.test('index: ship → response includes report summary', async () => {

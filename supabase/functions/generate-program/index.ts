@@ -15,6 +15,89 @@ import { openRouterTransport } from '../_shared/llm/transport.ts';
 import type { GeneratedProgram, NormalizedProfile, EvalReport, InjuryTag } from '../_shared/rubric/types.ts';
 import { loadWhitelist, type WhitelistSupabase } from './whitelist.ts';
 
+// ---------------------------------------------------------------------------
+// Weekday helpers (Phase 5 / 05-01 generator hygiene — GEN-HYG-01)
+// ---------------------------------------------------------------------------
+
+// Map weekday strings to 0=Sun..6=Sat per Date.getUTCDay() convention.
+const DAY_NAME_TO_NUM: Record<string, number> = {
+  sunday: 0, sun: 0,
+  monday: 1, mon: 1,
+  tuesday: 2, tue: 2, tues: 2,
+  wednesday: 3, wed: 3,
+  thursday: 4, thu: 4, thur: 4, thurs: 4,
+  friday: 5, fri: 5,
+  saturday: 6, sat: 6,
+};
+
+// Per-frequency default weekday layout. Locked in 05-CONTEXT "Generator hygiene".
+// Default for 4-day = Mon/Tue/Thu/Fri.
+function defaultWeekdaysForFrequency(frequency: number): number[] {
+  switch (frequency) {
+    case 3: return [1, 3, 5];     // Mon/Wed/Fri
+    case 4: return [1, 2, 4, 5];  // Mon/Tue/Thu/Fri
+    case 5: return [1, 2, 3, 4, 5];
+    case 6: return [1, 2, 3, 4, 5, 6];
+    default: return [1, 2, 4, 5];
+  }
+}
+
+/**
+ * Convert user_profiles.available_days (TEXT[] of weekday names, may be null/empty)
+ * into a numeric weekday array (0=Sun..6=Sat). Invalid/unknown day strings are dropped;
+ * if that leaves [] or input is null/empty, falls back to the per-frequency default.
+ */
+export function normalizeAvailableDays(
+  input: readonly (string | null | undefined)[] | null | undefined,
+  frequency: number,
+): number[] {
+  if (!Array.isArray(input) || input.length === 0) {
+    return defaultWeekdaysForFrequency(frequency);
+  }
+  const nums: number[] = [];
+  const seen = new Set<number>();
+  for (const raw of input) {
+    if (typeof raw !== 'string') continue;
+    const n = DAY_NAME_TO_NUM[raw.trim().toLowerCase()];
+    if (typeof n === 'number' && !seen.has(n)) {
+      nums.push(n);
+      seen.add(n);
+    }
+  }
+  if (nums.length === 0) return defaultWeekdaysForFrequency(frequency);
+  // Sort ascending so sessions run Mon→...→Sun each week.
+  nums.sort((a, b) => a - b);
+  return nums;
+}
+
+/**
+ * Compute the scheduled_date for a given (week_number, session_number) pair.
+ * - `weekdays` is a sorted list of 0..6 DOW numbers.
+ * - `sessionNumber` is 1-indexed and rotates through `weekdays` (length >= 1).
+ * - Anchors to the first occurrence of that weekday on/after `startDate`,
+ *   then adds (weekNumber-1)*7 days.
+ * Returns YYYY-MM-DD (UTC).
+ */
+export function scheduledDateFor(
+  startDate: Date,
+  weekdays: number[],
+  weekNumber: number,
+  sessionNumber: number,
+): string {
+  if (!weekdays.length) throw new Error('scheduledDateFor: empty weekdays');
+  const idx = (sessionNumber - 1) % weekdays.length;
+  const targetDow = weekdays[idx];
+  const startDow = startDate.getUTCDay();
+  let offset = (targetDow - startDow + 7) % 7;
+  offset += (weekNumber - 1) * 7;
+  const d = new Date(Date.UTC(
+    startDate.getUTCFullYear(),
+    startDate.getUTCMonth(),
+    startDate.getUTCDate() + offset,
+  ));
+  return d.toISOString().slice(0, 10);
+}
+
 // Map free-text injury labels (user-facing) → closed-set InjuryTag(s).
 // Conservative substring match, case-insensitive. A single label may map to multiple tags.
 function mapInjuriesToTags(raw: unknown): InjuryTag[] {

@@ -104,6 +104,15 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **ERRH-02**: User-facing error messages for common failures (AI timeout, database error, invalid input)
 - [x] **ERRH-03**: Input validation on all user data (weight 0-500kg, reps 0-100, RPE 1-10, calories 0-10000)
 
+### Quality-First Program Generation (Phase 04)
+
+- [ ] **QUAL-01**: 14 deterministic hard gates (G01–G14) implemented as pure TS, producing structured violations with JSON-pointer loci and suggested_step routing
+- [ ] **QUAL-02**: Deterministic tables (volume landmarks, rep/rest scaffold, contraindications, split selection, progression) encapsulate every tabulated sport-science decision
+- [ ] **QUAL-03**: Single MEDIUM-tier LLM judge returning 4 categorical concerns (none/minor/major) — no scalar scores — with deterministic ship/regenerate/refuse_and_ask router
+- [ ] **QUAL-04**: Program generation decomposed into 7 named steps; only steps 3 (exercise pick) and 7 (narrative) require LLM; all others pure
+- [ ] **QUAL-05**: Five golden test profiles covering experience × goal × injury space; `scripts/eval-all-profiles.ts` reports 5/5 ship with 0 major judge concerns
+- [ ] **QUAL-06**: Production cutover — Supabase Edge Function `generate-program` replaces monolithic n8n program-generator workflow, Pablo running new-pipeline program end-to-end
+
 ## v2 Requirements
 
 Deferred to future release. Tracked but not in current roadmap.
@@ -175,33 +184,39 @@ Deferred to future release. Tracked but not in current roadmap.
 | TGMA-03 | Phase 3 | Pending |
 | TGMA-04 | Phase 3 | Pending |
 | TGMA-05 | Phase 3 | Pending |
-| NUTR-01 | Phase 4 | Pending |
-| NUTR-02 | Phase 4 | Pending |
-| NUTR-03 | Phase 4 | Pending |
-| NUTR-04 | Phase 4 | Pending |
-| RCPE-01 | Phase 4 | Pending |
-| RCPE-02 | Phase 4 | Pending |
-| RCPE-03 | Phase 4 | Pending |
-| PROG-01 | Phase 4 | Pending |
-| PROG-02 | Phase 4 | Pending |
-| PROG-03 | Phase 4 | Pending |
-| PROG-04 | Phase 4 | Pending |
-| PROG-05 | Phase 4 | Pending |
-| AINT-01 | Phase 4 | Pending |
-| AINT-02 | Phase 4 | Pending |
-| AINT-03 | Phase 4 | Pending |
-| TGMA-06 | Phase 4 | Pending |
-| TGMA-07 | Phase 4 | Pending |
-| TGMA-08 | Phase 4 | Pending |
-| TGMA-09 | Phase 4 | Pending |
-| TGMA-10 | Phase 4 | Pending |
-| AUTO-01 | Phase 4 | Pending |
-| AUTO-02 | Phase 4 | Pending |
-| AUTO-03 | Phase 4 | Pending |
+| NUTR-01 | Phase 5 | Pending |
+| NUTR-02 | Phase 5 | Pending |
+| NUTR-03 | Phase 5 | Pending |
+| NUTR-04 | Phase 5 | Pending |
+| RCPE-01 | Phase 5 | Pending |
+| RCPE-02 | Phase 5 | Pending |
+| RCPE-03 | Phase 5 | Pending |
+| PROG-01 | Phase 5 | Pending |
+| PROG-02 | Phase 5 | Pending |
+| PROG-03 | Phase 5 | Pending |
+| PROG-04 | Phase 5 | Pending |
+| PROG-05 | Phase 5 | Pending |
+| AINT-01 | Phase 5 | Pending |
+| AINT-02 | Phase 5 | Pending |
+| AINT-03 | Phase 5 | Pending |
+| TGMA-06 | Phase 5 | Pending |
+| TGMA-07 | Phase 5 | Pending |
+| TGMA-08 | Phase 5 | Pending |
+| TGMA-09 | Phase 5 | Pending |
+| TGMA-10 | Phase 5 | Pending |
+| AUTO-01 | Phase 5 | Pending |
+| AUTO-02 | Phase 5 | Pending |
+| AUTO-03 | Phase 5 | Pending |
+| QUAL-01 | Phase 4 | In Progress |
+| QUAL-02 | Phase 4 | In Progress |
+| QUAL-03 | Phase 4 | In Progress |
+| QUAL-04 | Phase 4 | Pending |
+| QUAL-05 | Phase 4 | Pending |
+| QUAL-06 | Phase 4 | Pending |
 
 **Coverage:**
-- v1 requirements: 52 total
-- Mapped to phases: 52
+- v1 requirements: 58 total
+- Mapped to phases: 58
 - Unmapped: 0
 
 ---

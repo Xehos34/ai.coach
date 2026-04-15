@@ -114,3 +114,12 @@ None - no external service configuration required for seed files. To apply:
 ---
 *Phase: 01-foundation*
 *Completed: 2026-03-20*
+
+## Self-Check: PASSED
+
+- FOUND: supabase/seed/knowledge_base.json
+- FOUND: supabase/migrations/005_seed_knowledge_base.sql
+- FOUND: scripts/generate-kb-sql.js
+- FOUND: .planning/phases/01-foundation/01-05-SUMMARY.md
+- FOUND commit: 5ea268d (Task 1)
+- FOUND commit: 4879a25 (Task 2)

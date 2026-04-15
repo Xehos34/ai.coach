@@ -98,13 +98,17 @@ Deno.serve(async (req: Request) => {
     const password = Array.from(new Uint8Array(pwBytes))
       .map(b => b.toString(16).padStart(2, '0')).join('');
 
-    // Check if user exists by email using getUserByEmail (not listUsers)
-    const { data: existingUserData } = await supabaseAdmin.auth.admin.getUserByEmail(email);
+    // Try sign-in first — if user exists, this succeeds immediately.
+    // If user doesn't exist, create then sign in.
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_ANON_KEY')!
+    );
+    let signInResult = await supabaseClient.auth.signInWithPassword({ email, password });
 
-    // Capture the auth.users UUID — required as PK for public.users (id references auth.users(id))
     let userId: string;
-    if (!existingUserData?.user) {
-      // First-time auth: create user with deterministic password
+    if (signInResult.error) {
+      // User doesn't exist yet — create with deterministic password
       const { data: newUserData, error: createError } = await supabaseAdmin.auth.admin.createUser({
         email,
         password,
@@ -113,32 +117,31 @@ Deno.serve(async (req: Request) => {
       });
       if (createError) throw createError;
       userId = newUserData!.user!.id;
+
+      // Sign in after creation
+      signInResult = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (signInResult.error) throw signInResult.error;
     } else {
-      userId = existingUserData.user.id;
+      userId = signInResult.data.user!.id;
     }
 
     // Upsert public.users with Telegram identity (idempotent)
-    // id is NOT NULL PRIMARY KEY referencing auth.users(id) — must be included explicitly
-    await supabaseAdmin.from('users').upsert({
+    // id is NOT NULL PRIMARY KEY referencing auth.users(id) — must be included explicitly.
+    // Must surface errors: a silent failure here leaves later FK-referencing inserts broken.
+    const { error: userUpsertError } = await supabaseAdmin.from('users').upsert({
       id: userId,
       telegram_id: telegramUser.id,
       telegram_username: telegramUser.username ?? null,
       first_name: telegramUser.first_name ?? null,
-      last_name: telegramUser.last_name ?? null,
     }, { onConflict: 'id' });
+    if (userUpsertError) {
+      console.error('public.users upsert failed:', userUpsertError);
+      throw new Error(`Failed to upsert user row: ${userUpsertError.message}`);
+    }
 
-    // Sign in with deterministic password to get a real JWT session
-    // This is the standard production pattern for Telegram Mini Apps with Supabase
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_ANON_KEY')!
-    );
-    const { data: sessionData, error: signInError } = await supabaseClient.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (signInError || !sessionData?.session) {
-      throw signInError || new Error('Failed to create session');
+    const sessionData = signInResult.data;
+    if (!sessionData?.session) {
+      throw new Error('Failed to create session');
     }
 
     return new Response(JSON.stringify({

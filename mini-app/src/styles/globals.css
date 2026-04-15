@@ -4,27 +4,69 @@
 
 @layer base {
   :root {
-    --background: var(--tg-theme-bg-color, #ffffff);
-    --foreground: var(--tg-theme-text-color, #000000);
-    --card: var(--tg-theme-secondary-bg-color, #f4f4f5);
-    --card-foreground: var(--tg-theme-text-color, #000000);
-    --muted: var(--tg-theme-secondary-bg-color, #f4f4f5);
-    --muted-foreground: var(--tg-theme-hint-color, #71717a);
-    --border: color-mix(in srgb, var(--tg-theme-hint-color, #71717a) 30%, transparent);
-    --input: var(--tg-theme-secondary-bg-color, #f4f4f5);
-    --primary: #F97316;
-    --primary-foreground: #FFFFFF;
-    --secondary: var(--tg-theme-button-color, #0088cc);
-    --secondary-foreground: var(--tg-theme-button-text-color, #ffffff);
-    --destructive: #DC2626;
-    --destructive-foreground: #FFFFFF;
-    --ring: #F97316;
-    --accent-helper-text: #C2410C;
+    /* gym-notebook v2 palette (locked 2026-04-15) */
+    --bg: #141517;
+    --raised: #1C1D21;
+    --elevated: #232428;
+    --stroke: #2E2F34;
+    --stroke-light: #3A3B41;
+
+    --teal: #5EEAD4;
+    --teal-muted: rgba(94, 234, 212, 0.08);
+    --teal-soft: rgba(94, 234, 212, 0.18);
+
+    --orange: #FB923C;
+    --orange-muted: rgba(251, 146, 60, 0.1);
+
+    --red: #F87171;
+    --red-muted: rgba(248, 113, 113, 0.1);
+
+    --t1: #EDEDEF;
+    --t2: #A1A1A8;
+    --t3: #65656D;
+    --t4: #45454C;
+
+    /* shadcn-compat aliases — all surfaces map to the v2 palette so existing
+       tokens like bg-card, text-muted-foreground, border-border continue to
+       work without leaking Telegram light-theme colors. */
+    --background: var(--bg);
+    --foreground: var(--t1);
+    --card: var(--raised);
+    --card-foreground: var(--t1);
+    --muted: var(--elevated);
+    --muted-foreground: var(--t2);
+    --border: var(--stroke);
+    --input: var(--elevated);
+    --primary: var(--teal);
+    --primary-foreground: #0A0E13;
+    --secondary: var(--elevated);
+    --secondary-foreground: var(--t1);
+    --accent: var(--teal);
+    --accent-foreground: #0A0E13;
+    --destructive: var(--red);
+    --destructive-foreground: var(--t1);
+    --ring: var(--teal);
+    --accent-helper-text: var(--teal);
   }
+
+  /* The v2 palette is dark-only; .dark class is a no-op kept for compatibility. */
   .dark {
-    --accent-helper-text: #F97316;
+    --accent-helper-text: var(--teal);
   }
-  html, body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; margin: 0; }
-  body { background: var(--background); color: var(--foreground); }
-  .tabular-nums { font-variant-numeric: tabular-nums; }
+
+  html, body {
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    margin: 0;
+  }
+  body {
+    background: var(--bg);
+    color: var(--t1);
+  }
+  .font-display {
+    font-family: 'Bitter', Georgia, serif;
+    font-feature-settings: "tnum";
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
 }

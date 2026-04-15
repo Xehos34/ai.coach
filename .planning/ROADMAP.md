@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation** - Supabase schema, RLS, auth, and 2,500-exercise RAG database with HNSW-indexed embeddings (completed 2026-03-20)
 - [x] **Phase 2: Bot + Program Generation** - Telegram bot with onboarding, AI workout program generation, and operational infrastructure (completed 2026-03-21)
 - [ ] **Phase 3: Mini App + Workout Loop** - React Mini App with full daily workout session experience
-- [ ] **Phase 4: Quality-First Program Generation Pipeline** - Replace monolithic n8n generator with deterministic-first Edge Function pipeline (14 hard gates + 4 judged checks, dev on Max/Opus, prod on free models)
+- [x] **Phase 4: Quality-First Program Generation Pipeline** - Replace monolithic n8n generator with deterministic Edge Function pipeline (4-gate smoke test post-04-06 pivot; only step-7 narration uses LLM)
 - [ ] **Phase 5: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation
 
 ## Phase Details
@@ -82,16 +82,17 @@ Plans:
 - [ ] 03-08-PLAN.md — E2E verification + deployment (Playwright against mocks, deploy-phase-3.sh, manual verification checklist, human sign-off checkpoint)
 
 ### Phase 4: Quality-First Program Generation Pipeline
-**Goal**: Replace the monolithic n8n program generator with a decomposed, deterministic-first Supabase Edge Function pipeline — enforceable by a 14-gate rubric + 4 categorical judged checks, runnable on free-tier LLMs by default
+**Goal**: Replace the monolithic n8n program generator with a fully deterministic Supabase Edge Function pipeline — 4-gate smoke test, single-pass, only step-7 narration uses an LLM
 **Depends on**: Phase 3 (Mini App workout loop must exist to consume generated programs)
-**Requirements**: (new — to be added to PROJECT.md) QUAL-01..QUAL-06 covering rubric coverage, golden-profile pass rate, cost ceiling, latency, refusal UX, trainer sign-off
-**Success Criteria** (what must be TRUE):
-  1. All 14 hard gates pass on all 5 golden profiles using a free-tier LLM (Gemini 2.5 Flash / GPT-4.1-mini)
-  2. End-to-end program generation costs <$0.15/run on free tier, <$0.50/run with MEDIUM fallback
-  3. `scripts/eval-program.ts` runs the full rubric locally against any program JSON in <2s, with dual transport (Claude Agent SDK for dev / OpenRouter for prod)
-  4. `deno test` for the Edge Function passes without hitting any live service (mocked LLM + DB)
-  5. Pablo's onboarding webhook is flipped from n8n (`7kolITvyVvrTN9UO`) to the Edge Function, generates a program end-to-end, and a session is playable in the existing workout-loop UI
-**Plans**: 6 (streams A–E complete; 04-06 is the deterministic rewrite pivot)
+**Requirements**: QUAL-01..QUAL-06 — all satisfied per `04-VERIFICATION.md`
+**Status**: COMPLETE (verified 2026-04-15, 6/6 must-haves passed)
+**Success Criteria** (what is TRUE post-pivot):
+  1. All 5 golden profiles ship on first pass against the 4-gate smoke test (G01/G02/G07/G20); no repair loop
+  2. End-to-end generation cost ≤$0.05/run — only step-7 narration incurs LLM spend
+  3. `scripts/eval-all-profiles.ts` runs the 4-gate rubric locally against all 5 profiles in ~20ms, no network
+  4. `deno test` for the Edge Function passes (135 tests) without hitting any live service
+  5. Pablo's onboarding webhook is flipped from n8n (`7kolITvyVvrTN9UO`) to the Edge Function, live cutover verified in 04-05
+**Plans**: 6 (all complete; 04-06 was the deterministic rewrite pivot)
 
 Plans:
 - [x] 04-01-PLAN.md — Streams A (rubric/eval harness), B (deterministic tables), C (golden profiles), D (Edge Function pipeline), E (integration)

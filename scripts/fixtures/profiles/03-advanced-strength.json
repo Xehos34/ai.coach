@@ -1,0 +1,21 @@
+{
+  "user_id": "golden-03",
+  "age": 34,
+  "gender": "male",
+  "weight_kg": 90,
+  "height_cm": 182,
+  "experience": "advanced",
+  "primary_goal": "build_strength",
+  "secondary_goals": ["build_muscle"],
+  "training_frequency": 4,
+  "session_duration": 90,
+  "equipment_access": ["barbell", "dumbbells", "rack", "bench", "pull_up_bar", "bodyweight"],
+  "injury_tags": ["lower_back_general"],
+  "exercise_preferences": ["squat", "deadlift", "bench_press", "overhead_press"],
+  "exercise_dislikes": ["machine_chest_fly"],
+  "tdee": 3100,
+  "target_calories": 3300,
+  "protein_g": 200,
+  "fat_g": 95,
+  "carbs_g": 400
+}

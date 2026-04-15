@@ -1,0 +1,21 @@
+{
+  "user_id": "golden-04",
+  "age": 38,
+  "gender": "male",
+  "weight_kg": 82,
+  "height_cm": 180,
+  "experience": "intermediate",
+  "primary_goal": "build_muscle",
+  "secondary_goals": ["general_health"],
+  "training_frequency": 4,
+  "session_duration": 60,
+  "equipment_access": ["barbell", "dumbbells", "cable_machine", "leg_press_machine", "pull_up_bar", "bench", "rack", "bodyweight"],
+  "injury_tags": ["lower_back_disc", "shoulder_impingement"],
+  "exercise_preferences": ["leg_press", "cable_row"],
+  "exercise_dislikes": ["barbell_back_squat", "barbell_overhead_press"],
+  "tdee": 2700,
+  "target_calories": 2850,
+  "protein_g": 180,
+  "fat_g": 80,
+  "carbs_g": 340
+}

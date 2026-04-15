@@ -1,0 +1,21 @@
+{
+  "user_id": "golden-02",
+  "age": 28,
+  "gender": "male",
+  "weight_kg": 78,
+  "height_cm": 178,
+  "experience": "intermediate",
+  "primary_goal": "build_muscle",
+  "secondary_goals": ["build_strength"],
+  "training_frequency": 5,
+  "session_duration": 75,
+  "equipment_access": ["barbell", "dumbbells", "cable_machine", "leg_press_machine", "pull_up_bar", "bench", "rack", "bodyweight"],
+  "injury_tags": [],
+  "exercise_preferences": ["bench_press", "barbell_row", "squat"],
+  "exercise_dislikes": ["burpees"],
+  "tdee": 2800,
+  "target_calories": 3000,
+  "protein_g": 175,
+  "fat_g": 85,
+  "carbs_g": 360
+}

@@ -1,0 +1,21 @@
+{
+  "user_id": "golden-01",
+  "age": 42,
+  "gender": "female",
+  "weight_kg": 68,
+  "height_cm": 165,
+  "experience": "beginner",
+  "primary_goal": "general_health",
+  "secondary_goals": ["lose_fat"],
+  "training_frequency": 3,
+  "session_duration": 45,
+  "equipment_access": ["dumbbells", "bodyweight", "resistance_band"],
+  "injury_tags": [],
+  "exercise_preferences": [],
+  "exercise_dislikes": [],
+  "tdee": 2050,
+  "target_calories": 1750,
+  "protein_g": 110,
+  "fat_g": 60,
+  "carbs_g": 175
+}

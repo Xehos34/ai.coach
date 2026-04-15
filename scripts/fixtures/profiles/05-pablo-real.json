@@ -1,0 +1,21 @@
+{
+  "user_id": "9a334191-2095-4ca8-8692-c8ce31bd126f",
+  "age": 37,
+  "gender": "male",
+  "weight_kg": 70,
+  "height_cm": 170,
+  "experience": "advanced",
+  "primary_goal": "build_muscle",
+  "secondary_goals": ["relieve_pain", "lose_fat"],
+  "training_frequency": 4,
+  "session_duration": 60,
+  "equipment_access": ["barbell", "dumbbells", "cable_machine", "leg_press_machine", "pull_up_bar", "resistance_band", "bodyweight"],
+  "injury_tags": ["lower_back_general"],
+  "exercise_preferences": [],
+  "exercise_dislikes": [],
+  "tdee": 2400,
+  "target_calories": 2550,
+  "protein_g": 154,
+  "fat_g": 70,
+  "carbs_g": 320
+}

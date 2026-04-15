@@ -106,12 +106,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Quality-First Program Generation (Phase 04)
 
-- [ ] **QUAL-01**: 14 deterministic hard gates (G01–G14) implemented as pure TS, producing structured violations with JSON-pointer loci and suggested_step routing
-- [ ] **QUAL-02**: Deterministic tables (volume landmarks, rep/rest scaffold, contraindications, split selection, progression) encapsulate every tabulated sport-science decision
-- [ ] **QUAL-03**: Single MEDIUM-tier LLM judge returning 4 categorical concerns (none/minor/major) — no scalar scores — with deterministic ship/regenerate/refuse_and_ask router
-- [ ] **QUAL-04**: Program generation decomposed into 7 named steps; only steps 3 (exercise pick) and 7 (narrative) require LLM; all others pure
-- [ ] **QUAL-05**: Five golden test profiles covering experience × goal × injury space; `scripts/eval-all-profiles.ts` reports 5/5 ship with 0 major judge concerns
-- [ ] **QUAL-06**: Production cutover — Supabase Edge Function `generate-program` replaces monolithic n8n program-generator workflow, Pablo running new-pipeline program end-to-end
+- [x] **QUAL-01**: 4-gate smoke test rubric (G01 id exists, G02 session has compound, G07 no contraindicated exercises, G20 sets in [1,7]) implemented as pure TS, producing structured violations with JSON-pointer loci. Post-04-06 pivot: original 22-gate rubric shrunk to smoke-test set — remaining 18 gates deleted as they policed LLM output that no longer exists.
+- [x] **QUAL-02**: Deterministic tables (volume-prescription, scaffold, contraindications, split-selection, progression, injury-tags, volume-landmarks) encapsulate every tabulated sport-science decision. volume-prescription is the authoritative source for sets/reps/RIR by (muscle, experience, goal, week).
+- [x] **QUAL-03**: Deterministic ship/refuse_and_ask router from smoke-gate results. Post-04-06 pivot: LLM-as-judge removed from shipped pipeline; `judge.ts` retained as future opt-in but not invoked by orchestrator. Rationale: deterministic pipeline cannot produce the kind of violations a judge would catch.
+- [x] **QUAL-04**: Program generation decomposed into 7 named steps; only step 7 (narrative) uses an LLM. Steps 1-6 are pure functions. Post-04-06 pivot: step 3 (exercise pick) became deterministic — no LLM call there anymore.
+- [ ] **QUAL-05**: Five golden test profiles covering experience × goal × injury space committed to `scripts/fixtures/profiles/`; `scripts/eval-all-profiles.ts` CLI reports 5/5 ship against the 4-gate smoke test on first pass, no repair.
+- [x] **QUAL-06**: Production cutover — Supabase Edge Function `generate-program` replaces monolithic n8n program-generator workflow, Pablo running new-pipeline program end-to-end via the rewired n8n wrapper.
 
 ## v2 Requirements
 
@@ -207,12 +207,12 @@ Deferred to future release. Tracked but not in current roadmap.
 | AUTO-01 | Phase 5 | Pending |
 | AUTO-02 | Phase 5 | Pending |
 | AUTO-03 | Phase 5 | Pending |
-| QUAL-01 | Phase 4 | In Progress |
-| QUAL-02 | Phase 4 | In Progress |
-| QUAL-03 | Phase 4 | In Progress |
-| QUAL-04 | Phase 4 | Pending |
+| QUAL-01 | Phase 4 | Complete |
+| QUAL-02 | Phase 4 | Complete |
+| QUAL-03 | Phase 4 | Complete |
+| QUAL-04 | Phase 4 | Complete |
 | QUAL-05 | Phase 4 | Pending |
-| QUAL-06 | Phase 4 | Pending |
+| QUAL-06 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 58 total

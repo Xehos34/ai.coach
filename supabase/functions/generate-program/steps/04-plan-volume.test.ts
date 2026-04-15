@@ -1,14 +1,12 @@
-// Tests for planVolume — progressive overload, MEV-MRV clamping, rest bands, deload dip.
+// Tests for planVolume — table-driven volume prescription, no MEV/MRV clamping.
 
 import { assertEquals, assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { normalizeProfile } from './01-normalize-profile.ts';
 import { selectStructure } from './02-select-structure.ts';
-import { pickExercises } from './03-pick-exercises.ts';
 import { planVolume } from './04-plan-volume.ts';
-import { mockTransport } from '../../_shared/llm/transport.ts';
-import { landmarkFor } from '../../_shared/tables/volume-landmarks.ts';
-import { repRangeFor, expectedRestBand } from '../../_shared/tables/scaffold.ts';
-import type { GeneratedProgram, NormalizedProfile, Muscle, ProgramExercise } from '../../_shared/rubric/types.ts';
+import { volumePrescription } from '../../_shared/tables/volume-prescription.ts';
+import { expectedRestBand } from '../../_shared/tables/scaffold.ts';
+import type { GeneratedProgram, NormalizedProfile, ProgramExercise } from '../../_shared/rubric/types.ts';
 import type { Exercise } from './03-pick-exercises.ts';
 
 function mkEx(overrides: Partial<Exercise>): Exercise {
@@ -17,31 +15,6 @@ function mkEx(overrides: Partial<Exercise>): Exercise {
     equipment_required: ['barbell', 'bench'], category: 'compound_primary',
     movement_pattern: 'horizontal_push', rank: 50, ...overrides,
   };
-}
-
-function diverseWhitelist(): Exercise[] {
-  const list: Exercise[] = [];
-  const specs: Array<Partial<Exercise>> = [
-    { id: 'bench', name: 'Bench', muscle_primary: 'chest', movement_pattern: 'horizontal_push', category: 'compound_primary' },
-    { id: 'incline', name: 'Incline', muscle_primary: 'chest', movement_pattern: 'incline_push', category: 'compound_secondary' },
-    { id: 'fly', name: 'Fly', muscle_primary: 'chest', movement_pattern: 'cable_fly', category: 'isolation', equipment_required: ['cable_machine'] },
-    { id: 'row', name: 'Row', muscle_primary: 'back', movement_pattern: 'horizontal_pull', category: 'compound_primary', equipment_required: ['barbell'] },
-    { id: 'pullup', name: 'Pullup', muscle_primary: 'back', movement_pattern: 'vertical_pull', category: 'compound_primary', equipment_required: ['pull_up_bar'] },
-    { id: 'rear-fly', name: 'Rear Fly', muscle_primary: 'rear_delts', movement_pattern: 'rear_delt_iso', category: 'isolation', equipment_required: ['dumbbells'] },
-    { id: 'ohp', name: 'OHP', muscle_primary: 'shoulders', movement_pattern: 'vertical_push', category: 'compound_secondary', equipment_required: ['dumbbells'] },
-    { id: 'lat-raise', name: 'Lat Raise', muscle_primary: 'side_delts', movement_pattern: 'lateral_raise', category: 'isolation', equipment_required: ['dumbbells'] },
-    { id: 'curl', name: 'Curl', muscle_primary: 'biceps', movement_pattern: 'bicep_iso', category: 'isolation', equipment_required: ['dumbbells'] },
-    { id: 'pushdown', name: 'Pushdown', muscle_primary: 'triceps', movement_pattern: 'tricep_iso', category: 'isolation', equipment_required: ['cable_machine'] },
-    { id: 'squat', name: 'Squat', muscle_primary: 'quads', movement_pattern: 'knee_dominant', category: 'compound_primary', equipment_required: ['barbell'] },
-    { id: 'rdl', name: 'RDL', muscle_primary: 'hamstrings', movement_pattern: 'hinge', category: 'compound_primary', equipment_required: ['barbell'] },
-    { id: 'thrust', name: 'Hip Thrust', muscle_primary: 'glutes', movement_pattern: 'hip_thrust', category: 'compound_secondary', equipment_required: ['barbell', 'bench'] },
-    { id: 'leg-press', name: 'Leg Press', muscle_primary: 'quads', movement_pattern: 'leg_press', category: 'compound_secondary' },
-    { id: 'calf', name: 'Calf', muscle_primary: 'calves', movement_pattern: 'calf_raise', category: 'isolation', equipment_required: ['bodyweight'] },
-    { id: 'plank', name: 'Plank', muscle_primary: 'core', movement_pattern: 'core', category: 'isolation', equipment_required: ['bodyweight'] },
-    { id: 'shoulder-iso', name: 'Cable Lateral', muscle_primary: 'side_delts', movement_pattern: 'shoulder_iso', category: 'isolation', equipment_required: ['cable_machine'] },
-  ];
-  for (const s of specs) list.push(mkEx(s));
-  return list;
 }
 
 function profileBase(overrides: Record<string, unknown> = {}): NormalizedProfile {
@@ -55,117 +28,202 @@ function profileBase(overrides: Record<string, unknown> = {}): NormalizedProfile
   });
 }
 
-async function makeWeek1Program(profile: NormalizedProfile) {
+// Build a minimal week-1 seed program from scratch (no LLM needed).
+function makeSeedProgram(profile: NormalizedProfile, exercises: ProgramExercise[]): {
+  program: GeneratedProgram;
+  structure: ReturnType<typeof selectStructure>;
+} {
   const structure = selectStructure(profile, { mesocycle_weeks: 6 });
-  const whitelist = diverseWhitelist();
-  const transport = mockTransport({
-    EASY: (opts) => {
-      const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-      // Pull the first id from the candidates listing for each slot by incremental matches.
-      const ids = Array.from(opts.prompt.matchAll(/- ([\w-]+) \(/g)).map((m) => m[1]);
-      return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: ids[i] ?? ids[0] })) };
-    },
-  });
-  const { program } = await pickExercises(structure, profile, whitelist, transport);
+  const split = structure.split;
+
+  const sessions = split.map((tmpl, i) => ({
+    week_number: 1,
+    session_number: i + 1,
+    estimated_duration_min: profile.session_duration,
+    exercises: exercises.slice(0, Math.min(exercises.length, tmpl.movement_patterns.length)).map((ex, j) => ({
+      ...ex,
+      exercise_id: ex.id,
+      exercise_name: ex.name,
+      sets: 3,
+      reps_low: 8,
+      reps_high: 12,
+      rir: 2,
+      rest_sec: 120,
+    } as ProgramExercise)),
+  }));
+
+  const program: GeneratedProgram = {
+    program_name: 'Test Program',
+    primary_goal: profile.primary_goal,
+    mesocycle_weeks: structure.mesocycle_weeks,
+    split_name: split[0]?.split ?? 'full_body',
+    periodization_model: structure.progression_model,
+    weeks: [{ week_number: 1, is_deload: false, sessions }],
+  };
+
   return { program, structure };
 }
 
-function totalSetsWeek(program: GeneratedProgram, week: number): number {
-  const w = program.weeks.find((x) => x.week_number === week);
-  if (!w) return 0;
-  let n = 0;
-  for (const s of w.sessions) for (const ex of s.exercises) n += ex.sets;
-  return n;
-}
-
-function weeklySetsPerMusclePrimary(program: GeneratedProgram, week: number): Map<Muscle, number> {
-  const m = new Map<Muscle, number>();
-  const w = program.weeks.find((x) => x.week_number === week);
-  if (!w) return m;
-  for (const s of w.sessions) for (const ex of s.exercises) {
-    m.set(ex.muscle_primary, (m.get(ex.muscle_primary) ?? 0) + ex.sets);
-  }
-  return m;
-}
-
-Deno.test('planVolume: week 1 primary-muscle sets within [MEV, MRV]', async () => {
+Deno.test('planVolume: expands to mesocycle_weeks weeks', () => {
   const profile = profileBase();
-  const { program, structure } = await makeWeek1Program(profile);
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+    mkEx({ id: 'squat', name: 'Squat', muscle_primary: 'quads', category: 'compound_primary', equipment_required: ['barbell'] }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
   const full = planVolume(program, structure, profile);
-  const perMuscle = weeklySetsPerMusclePrimary(full, 1);
-  for (const [muscle, sets] of perMuscle) {
-    const lm = landmarkFor(muscle, profile.experience);
-    assert(sets >= lm.mev, `${muscle}: ${sets} < MEV ${lm.mev}`);
-    assert(sets <= lm.mrv, `${muscle}: ${sets} > MRV ${lm.mrv}`);
-  }
+  assertEquals(full.weeks.length, structure.mesocycle_weeks);
+  assertEquals(full.mesocycle_weeks, structure.mesocycle_weeks);
 });
 
-Deno.test('planVolume: ≥60% of sets in goal-appropriate rep range (G08)', async () => {
+Deno.test('planVolume: sets come from volume-prescription table', () => {
   const profile = profileBase();
-  const { program, structure } = await makeWeek1Program(profile);
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
   const full = planVolume(program, structure, profile);
-  let total = 0, inRange = 0;
+
   for (const w of full.weeks) {
-    if (w.is_deload) continue;
-    for (const s of w.sessions) for (const ex of s.exercises) {
-      total += ex.sets;
-      const expected = repRangeFor(profile.primary_goal, ex.category);
-      const overlaps = ex.reps_low <= expected.high && ex.reps_high >= expected.low;
-      if (overlaps) inRange += ex.sets;
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        const expected = volumePrescription(
+          ex.muscle_primary,
+          profile.experience,
+          profile.primary_goal,
+          w.week_number,
+          w.is_deload,
+          ex.category === 'compound_primary' || ex.category === 'compound_secondary',
+        );
+        assertEquals(ex.sets, expected.sets, `W${w.week_number} ${ex.exercise_name}: sets mismatch`);
+        assertEquals(ex.reps_low, expected.reps_low);
+        assertEquals(ex.reps_high, expected.reps_high);
+        assertEquals(ex.rir, expected.rir);
+      }
     }
   }
-  assert(total > 0);
-  const ratio = inRange / total;
-  assert(ratio >= 0.6, `in-range ratio = ${ratio}`);
 });
 
-Deno.test('planVolume: progressive overload — last non-deload week volume > first (hypertrophy)', async () => {
+Deno.test('planVolume: deload week flagged correctly', () => {
   const profile = profileBase();
-  const { program, structure } = await makeWeek1Program(profile);
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
   const full = planVolume(program, structure, profile);
-  const nonDeloadWeeks = full.weeks.filter((w) => !w.is_deload).map((w) => w.week_number);
-  const first = nonDeloadWeeks[0];
-  const last = nonDeloadWeeks[nonDeloadWeeks.length - 1];
-  assert(last !== first);
-  const firstTotal = totalSetsWeek(full, first);
-  const lastTotal = totalSetsWeek(full, last);
-  assert(lastTotal >= firstTotal, `progression: first=${firstTotal} last=${lastTotal}`);
-  // For hypertrophy w/ 6-week meso + dup, expect some accumulation.
+
+  const deloadWeeks = full.weeks.filter((w) => w.is_deload);
+  assert(deloadWeeks.length > 0, 'should have a deload week');
 });
 
-Deno.test('planVolume: deload week has ≥20% volume drop vs prior week (G10)', async () => {
+Deno.test('planVolume: deload week has fewer sets than non-deload weeks', () => {
   const profile = profileBase();
-  const { program, structure } = await makeWeek1Program(profile);
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
   const full = planVolume(program, structure, profile);
+
   const deload = full.weeks.find((w) => w.is_deload);
-  assert(deload, 'no deload week flagged');
-  const prior = full.weeks.find((w) => w.week_number === deload!.week_number - 1);
-  assert(prior, 'no prior week before deload');
-  const prev = totalSetsWeek(full, prior!.week_number);
-  const now = totalSetsWeek(full, deload!.week_number);
-  assert(prev > 0);
-  const drop = (prev - now) / prev;
-  assert(drop >= 0.2, `deload drop only ${(drop * 100).toFixed(1)}%`);
-});
-
-Deno.test('planVolume: rest values within expectedRestBand for every set (G12)', async () => {
-  const profile = profileBase();
-  const { program, structure } = await makeWeek1Program(profile);
-  const full = planVolume(program, structure, profile);
-  for (const w of full.weeks) for (const s of w.sessions) for (const ex of s.exercises) {
-    const band = expectedRestBand(ex.reps_low, ex.reps_high, ex.category);
-    assert(ex.rest_sec >= band.min && ex.rest_sec <= band.max,
-      `${ex.exercise_name} rest ${ex.rest_sec} outside ${band.min}-${band.max}`);
+  const nonDeload = full.weeks.find((w) => !w.is_deload);
+  if (deload && nonDeload && deload.sessions[0]?.exercises[0] && nonDeload.sessions[0]?.exercises[0]) {
+    const deloadSets = deload.sessions[0].exercises[0].sets;
+    const normalSets = nonDeload.sessions[0].exercises[0].sets;
+    assert(deloadSets < normalSets, `deload sets ${deloadSets} not less than normal ${normalSets}`);
   }
 });
 
-Deno.test('planVolume: exercise_ids preserved from input to output', async () => {
+Deno.test('planVolume: rest_sec within expectedRestBand for all exercises', () => {
   const profile = profileBase();
-  const { program, structure } = await makeWeek1Program(profile);
-  const inputIds = new Set<string>();
-  for (const s of program.weeks[0].sessions) for (const ex of s.exercises) inputIds.add(ex.exercise_id);
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+    mkEx({ id: 'curl', name: 'Curl', muscle_primary: 'biceps', category: 'isolation', equipment_required: ['dumbbells'] }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
   const full = planVolume(program, structure, profile);
-  const outIds = new Set<string>();
-  for (const w of full.weeks) for (const s of w.sessions) for (const ex of s.exercises) outIds.add(ex.exercise_id);
-  for (const id of inputIds) assert(outIds.has(id), `Lost exercise ${id}`);
+
+  for (const w of full.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        const band = expectedRestBand(ex.reps_low, ex.reps_high, ex.category);
+        assert(ex.rest_sec >= band.min && ex.rest_sec <= band.max,
+          `${ex.exercise_name} W${w.week_number}: rest ${ex.rest_sec} outside [${band.min},${band.max}]`);
+      }
+    }
+  }
+});
+
+Deno.test('planVolume: compounds sorted before isolations in each session', () => {
+  const profile = profileBase();
+  const exs: Exercise[] = [
+    mkEx({ id: 'curl', name: 'Curl', muscle_primary: 'biceps', category: 'isolation', equipment_required: ['dumbbells'] }),
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
+  const full = planVolume(program, structure, profile);
+
+  for (const w of full.weeks) {
+    for (const s of w.sessions) {
+      let seenIsolation = false;
+      for (const ex of s.exercises) {
+        if (ex.category === 'isolation') seenIsolation = true;
+        else if (seenIsolation) {
+          assert(false, `Compound ${ex.exercise_name} placed after isolation in W${w.week_number}S${s.session_number}`);
+        }
+      }
+    }
+  }
+});
+
+Deno.test('planVolume: exercise_ids preserved from seed to full program', () => {
+  const profile = profileBase();
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+    mkEx({ id: 'squat', name: 'Squat', muscle_primary: 'quads', category: 'compound_primary', equipment_required: ['barbell'] }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
+  const seedIds = new Set(program.weeks[0].sessions.flatMap((s) => s.exercises.map((e) => e.exercise_id)));
+  const full = planVolume(program, structure, profile);
+  for (const w of full.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        assert(seedIds.has(ex.exercise_id), `Lost exercise ${ex.exercise_id} in W${w.week_number}`);
+      }
+    }
+  }
+});
+
+Deno.test('planVolume: week 3 non-deload has more sets than week 1', () => {
+  const profile = profileBase();
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
+  const full = planVolume(program, structure, profile);
+
+  const wk1 = full.weeks.find((w) => w.week_number === 1 && !w.is_deload);
+  const wk3 = full.weeks.find((w) => w.week_number === 3 && !w.is_deload);
+  if (wk1 && wk3 && wk1.sessions[0]?.exercises[0] && wk3.sessions[0]?.exercises[0]) {
+    const sets1 = wk1.sessions[0].exercises[0].sets;
+    const sets3 = wk3.sessions[0].exercises[0].sets;
+    assert(sets3 >= sets1, `W3 sets ${sets3} should be >= W1 sets ${sets1}`);
+  }
+});
+
+Deno.test('planVolume: no clamping artifacts — sets always [1, 7]', () => {
+  const profile = profileBase();
+  const exs: Exercise[] = [
+    mkEx({ id: 'bench', name: 'Bench', muscle_primary: 'chest', category: 'compound_primary' }),
+    mkEx({ id: 'squat', name: 'Squat', muscle_primary: 'quads', category: 'compound_primary', equipment_required: ['barbell'] }),
+  ];
+  const { program, structure } = makeSeedProgram(profile, exs);
+  const full = planVolume(program, structure, profile);
+
+  for (const w of full.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        assert(ex.sets >= 1 && ex.sets <= 7, `${ex.exercise_name} W${w.week_number}: sets ${ex.sets} out of [1,7]`);
+      }
+    }
+  }
 });

@@ -66,6 +66,19 @@ function weeklySetsByPrimary(exercises: ProgramExercise[]): Map<Muscle, number> 
   return m;
 }
 
+// Effective weekly volume per muscle as G03 sees it: primary at 1x + secondary at 0.5x.
+// Used for MRV ceiling alignment so the clamp and the gate agree.
+function weeklyEffectiveSets(exercises: ProgramExercise[]): Map<Muscle, number> {
+  const m = new Map<Muscle, number>();
+  for (const ex of exercises) {
+    m.set(ex.muscle_primary, (m.get(ex.muscle_primary) ?? 0) + ex.sets);
+    for (const sm of ex.muscle_secondary ?? []) {
+      m.set(sm, (m.get(sm) ?? 0) + ex.sets * 0.5);
+    }
+  }
+  return m;
+}
+
 // How many distinct sessions in a week train this muscle as primary?
 function primaryFrequency(sessions: ProgramSession[], muscle: Muscle): number {
   let n = 0;
@@ -124,6 +137,39 @@ function clampToLandmarks(
         idx++;
       }
     }
+  }
+
+  // Second pass: enforce MRV against *effective* volume (primary + 0.5×secondary),
+  // matching what G03 measures. Shave sets only from SECONDARY contributors so we don't
+  // drop a primary muscle below its own MEV while fixing an incidental-fatigue overflow.
+  let guard = 0;
+  while (guard++ < 50) {
+    const eff = weeklyEffectiveSets(exercises);
+    let worstMuscle: Muscle | null = null;
+    let worstOver = 0;
+    for (const [muscle, v] of eff) {
+      const lm = landmarkFor(muscle, profile.experience);
+      const over = v - lm.mrv;
+      if (over > worstOver) { worstOver = over; worstMuscle = muscle; }
+    }
+    if (!worstMuscle || worstOver <= 0) break;
+    // Only shave secondary contributors — and only if doing so won't push that
+    // exercise's own primary muscle below its MEV.
+    const candidates = exercises
+      .filter((e) => (e.muscle_secondary ?? []).includes(worstMuscle!) && e.sets > 2)
+      .sort((a, b) => b.sets - a.sets);
+    let shaved = false;
+    for (const target of candidates) {
+      // Simulate the shave and check the primary muscle's remaining volume vs MEV.
+      target.sets -= 1;
+      const primTotal = exercises
+        .filter((e) => e.muscle_primary === target.muscle_primary)
+        .reduce((acc, e) => acc + e.sets, 0);
+      const lm = landmarkFor(target.muscle_primary, profile.experience);
+      if (primTotal >= lm.mev) { shaved = true; break; }
+      target.sets += 1; // revert — would break primary MEV
+    }
+    if (!shaved) break; // can't safely reduce further; leave for gate to flag
   }
 }
 

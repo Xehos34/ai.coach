@@ -50,34 +50,62 @@ const FULL_BODY_STRENGTH: SessionTemplate = {
   movement_patterns: ['knee_dominant', 'horizontal_push', 'hinge', 'horizontal_pull'],
 };
 
+// UL4 session templates — 6 slots each, structured so every major muscle
+// (chest/back/quads/hams/glutes/shoulders/biceps/triceps) hits freq=2/week
+// and can reach advanced-MEV via primary + 0.5x secondary credit.
 const UPPER_A: SessionTemplate = {
   name: 'Upper A',
   split: 'upper_lower',
-  muscle_emphasis: ['chest', 'back', 'shoulders'],
-  movement_patterns: ['horizontal_push', 'horizontal_pull', 'vertical_push', 'shoulder_iso'],
+  muscle_emphasis: ['chest', 'back', 'shoulders', 'triceps', 'side_delts'],
+  movement_patterns: [
+    'horizontal_push',    // chest compound (triceps/shoulders secondary)
+    'horizontal_pull',    // back compound (biceps/rear_delts secondary)
+    'vertical_push',      // shoulders compound (triceps secondary)
+    'shoulder_iso',       // side/rear delt direct
+    'tricep_iso',         // triceps direct
+    'rear_delt_iso',      // postural / shoulder health
+  ],
 };
 
 const UPPER_B: SessionTemplate = {
   name: 'Upper B',
   split: 'upper_lower',
-  // Close-grip horizontal push gives triceps a compound slot (satisfies G21).
-  muscle_emphasis: ['back', 'chest', 'triceps', 'biceps'],
-  movement_patterns: ['vertical_pull', 'incline_push', 'close_grip_push', 'bicep_iso'],
+  muscle_emphasis: ['back', 'chest', 'triceps', 'biceps', 'side_delts'],
+  movement_patterns: [
+    'vertical_pull',      // back compound (biceps secondary)
+    'incline_push',       // upper chest (triceps/shoulders secondary)
+    'close_grip_push',    // tricep compound
+    'lateral_raise',      // side delt direct
+    'bicep_iso',          // biceps direct
+    'cable_fly',          // chest accessory for MEV
+  ],
 };
 
 const LOWER_A: SessionTemplate = {
   name: 'Lower A',
   split: 'upper_lower',
-  muscle_emphasis: ['quads', 'glutes', 'core'],
-  movement_patterns: ['knee_dominant', 'hip_dominant', 'core'],
+  muscle_emphasis: ['quads', 'glutes', 'hamstrings', 'core'],
+  movement_patterns: [
+    'knee_dominant',      // primary quad compound (squat)
+    'hinge',              // hamstring compound (RDL)
+    'leg_press',          // quad accessory for MEV
+    'calf_raise',
+    'core',
+  ],
 };
 
 const LOWER_B: SessionTemplate = {
   name: 'Lower B',
   split: 'upper_lower',
-  // Added leg_press to guarantee quad freq ≥ 2/wk (hits G15 MEV floor).
-  muscle_emphasis: ['hamstrings', 'glutes', 'quads', 'calves'],
-  movement_patterns: ['hinge', 'hip_thrust', 'leg_press', 'calf_raise'],
+  muscle_emphasis: ['glutes', 'quads', 'hamstrings', 'calves'],
+  movement_patterns: [
+    'hip_thrust',         // glute compound
+    'knee_dominant',      // second quad session
+    'knee_flexion',       // hamstring direct
+    'leg_press',          // quad accessory
+    'calf_raise',
+    'core',
+  ],
 };
 
 const WEAK_POINT: SessionTemplate = {

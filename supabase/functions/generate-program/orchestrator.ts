@@ -1,6 +1,8 @@
-// Orchestrator: sequences steps 1→7 with a gate check + repair loop after step 6.
-// - Judge is NOT run here (eval harness territory).
-// - Max 2 repair iterations; persistent BLOCKs → regenerate, NO step-7 narrate.
+// Orchestrator: single-pass pipeline — no repair loop.
+// Sequence: normalize → nutrition → structure → pickExercises → planVolume →
+//           prescribeLoad → gate-check (smoke) → narrate (on pass) → ship.
+//
+// If smoke gate fails, return refuse_and_ask (indicates a real pipeline bug — not repairable).
 
 import type {
   GeneratedProgram, NormalizedProfile, EvalReport, Violation,
@@ -16,7 +18,6 @@ import { planVolume } from './steps/04-plan-volume.ts';
 import { prescribeLoad } from './steps/05-prescribe-load.ts';
 import { computeNutrition } from './steps/06-compute-nutrition.ts';
 import { narrate } from './steps/07-narrate.ts';
-import { repair, type RepairContext } from './repair.ts';
 
 export interface RunDeps {
   whitelist: Exercise[];
@@ -29,8 +30,6 @@ export interface RunResult {
   ship: 'ship' | 'regenerate' | 'refuse_and_ask';
 }
 
-const MAX_REPAIR_ITERS = 2;
-
 function collectViolations(
   program: GeneratedProgram,
   profile: NormalizedProfile,
@@ -42,9 +41,9 @@ function collectViolations(
   let passed = 0;
   for (const r of results) {
     if (r.passed) passed++;
-    for (const v of r.violations) {
-      if (v.severity === 'BLOCK') blocks.push(v);
-      else flags.push(v);
+    for (const viol of r.violations) {
+      if (viol.severity === 'BLOCK') blocks.push(viol);
+      else flags.push(viol);
     }
   }
   return { blocks, flags, gatesPassed: passed, gatesTotal: results.length };
@@ -72,49 +71,27 @@ export async function runPipeline(
   // Step 2.
   const structure = selectStructure(profile);
 
-  // Step 3.
+  // Step 3: deterministic pick (no transport).
   const caveats: string[] = [];
-  const pick = await pickExercises(structure, profile, deps.whitelist, deps.transport);
+  const pick = pickExercises(structure, profile, deps.whitelist);
   caveats.push(...pick.caveats);
   let program = pick.program;
 
-  // Step 4.
+  // Step 4: table-driven volume.
   program = planVolume(program, structure, profile);
 
   // Step 5.
   program = prescribeLoad(program, profile);
 
-  // Step 6 already folded into profile; ensure G14 has coherent tdee (matches computeNutrition baseline).
-  // BMR * 1.55.
+  // Fold TDEE into profile for smoke gate.
   const bmr = profile.gender === 'male'
     ? 10 * profile.weight_kg + 6.25 * profile.height_cm - 5 * profile.age + 5
     : 10 * profile.weight_kg + 6.25 * profile.height_cm - 5 * profile.age - 161;
   profile = { ...profile, tdee: Math.round(bmr * 1.55) };
 
-  // Gate check.
+  // Smoke gate check (gates: G01, G02, G07, G20).
   const whitelistIds = new Set(deps.whitelist.map((e) => e.id));
-  let v = collectViolations(program, profile, whitelistIds);
-
-  // Repair loop (max 2 iters).
-  const repairCtx: RepairContext = {
-    structure,
-    profile,
-    whitelist: deps.whitelist,
-    transport: deps.transport,
-  };
-
-  let iter = 0;
-  while (v.blocks.length > 0 && iter < MAX_REPAIR_ITERS) {
-    iter++;
-    const { program: repaired, unrepaired } = await repair(program, v.blocks, repairCtx);
-    program = repaired;
-    profile = repairCtx.profile;
-    v = collectViolations(program, profile, whitelistIds);
-    if (unrepaired.length > 0 && v.blocks.length === unrepaired.length) {
-      // Nothing changed — break early.
-      break;
-    }
-  }
+  const v = collectViolations(program, profile, whitelistIds);
 
   const hasBlock = v.blocks.length > 0;
   const ship = shipDecision(hasBlock, undefined);

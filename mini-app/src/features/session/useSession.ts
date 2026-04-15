@@ -9,7 +9,7 @@ export function useSession(sessionId: string) {
         .from('workout_sessions')
         .select(`
           *,
-          workout_exercises (
+          workout_exercises!workout_exercises_session_id_fkey (
             *,
             exercise:exercises ( id, name, video_url, muscle_group_primary, equipment_required, form_cues, description, difficulty ),
             workout_sets ( * )

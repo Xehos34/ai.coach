@@ -22,7 +22,7 @@ export function useHistory(userId: string, pageSize = 50) {
         .select(`
           id, day_name, day_number, week_number,
           completed_at, started_at, duration_minutes, session_rpe,
-          workout_exercises ( workout_sets ( id, completed, skipped ) )
+          workout_exercises!workout_exercises_session_id_fkey ( workout_sets ( id, completed, skipped ) )
         `)
         .eq('user_id', userId)
         .eq('status', 'completed')

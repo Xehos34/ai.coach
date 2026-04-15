@@ -49,7 +49,10 @@ export function useToday(userId: string | undefined) {
       const today = format(new Date(), 'yyyy-MM-dd');
       const { data: session, error: sErr } = await supabase
         .from('workout_sessions')
-        .select('id, day_name, day_number, week_number, status, workout_exercises(count)')
+        // Disambiguate the embed: workout_sessions has two FKs touching
+        // workout_exercises (reverse session_id + forward current_exercise_id),
+        // so PostgREST needs the explicit constraint name.
+        .select('id, day_name, day_number, week_number, status, workout_exercises!workout_exercises_session_id_fkey(count)')
         .eq('user_id', userId)
         .eq('scheduled_date', today)
         .in('status', ['scheduled', 'in_progress'])

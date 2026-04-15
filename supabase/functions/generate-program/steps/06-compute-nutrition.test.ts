@@ -1,10 +1,9 @@
-// Tests for computeNutrition — Mifflin-St Jeor BMR, TDEE, goal-adjusted kcal, macros, G14.
+// Tests for computeNutrition — Mifflin-St Jeor BMR, TDEE, goal-adjusted kcal, macros.
 
-import { assertEquals, assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+// Note: G14 (nutrition macro gate) deleted in 04-06 — tests assert math directly.
 import { normalizeProfile } from './01-normalize-profile.ts';
 import { computeNutrition } from './06-compute-nutrition.ts';
-import { G14 } from '../../_shared/rubric/gates.ts';
-import { makeProgram } from '../../_shared/rubric/fixtures.ts';
 import type { NormalizedProfile, Goal } from '../../_shared/rubric/types.ts';
 
 function profile(overrides: Record<string, unknown> = {}): NormalizedProfile {
@@ -72,20 +71,10 @@ Deno.test('computeNutrition: carbs fill remainder', () => {
   assert(drift < 0.05, `macro drift ${drift}`);
 });
 
-Deno.test('computeNutrition: G14 passes on computed macros', () => {
+Deno.test('computeNutrition: macro sum within 5% of target kcal (nutrition coherence)', () => {
   const prof = profile({ primary_goal: 'build_muscle' });
   const n = computeNutrition(prof);
-  const bmr = 10 * 80 + 6.25 * 180 - 5 * 30 + 5;
-  const tdee = bmr * 1.55;
-  // Inject computed macros into profile for the gate.
-  const patched: NormalizedProfile = {
-    ...prof,
-    tdee,
-    target_calories: n.kcal,
-    protein_g: n.protein_g,
-    fat_g: n.fat_g,
-    carbs_g: n.carb_g,
-  };
-  const result = G14.check(makeProgram(), patched);
-  assert(result.passed, `G14 failed: ${JSON.stringify(result.violations)}`);
+  const macroKcal = n.protein_g * 4 + n.fat_g * 9 + n.carb_g * 4;
+  const drift = Math.abs(macroKcal - n.kcal) / n.kcal;
+  assert(drift < 0.05, `macro coherence drift ${(drift * 100).toFixed(1)}% — protein=${n.protein_g}g fat=${n.fat_g}g carbs=${n.carb_g}g kcal=${n.kcal}`);
 });

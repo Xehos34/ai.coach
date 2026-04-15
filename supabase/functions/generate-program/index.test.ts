@@ -70,13 +70,16 @@ const validProfile = {
 };
 
 interface InsertedRow { table: string; rows: unknown[] }
+interface OpEvent { kind: 'insert' | 'update' | 'delete'; table: string; payload?: unknown }
 
 function makeStubSupabase(opts: {
   authUserId?: string | null;
   profile?: Record<string, unknown> | null;
   failOnTable?: string;
-}): { client: unknown; inserted: InsertedRow[] } {
+  failArchive?: boolean;
+}): { client: unknown; inserted: InsertedRow[]; ops: OpEvent[] } {
   const inserted: InsertedRow[] = [];
+  const ops: OpEvent[] = [];
   const client = {
     auth: {
       getUser(_token: string) {
@@ -129,6 +132,7 @@ function makeStubSupabase(opts: {
           // can assert program_id propagation across tables.
           const withIds = arr.map((r, i) => ({ ...(r as object), id: `${table}-${inserted.length + 1}-${i}` }));
           inserted.push({ table, rows: withIds });
+          ops.push({ kind: 'insert', table, payload: withIds });
           return {
             select(_cols?: string) {
               return {
@@ -150,6 +154,7 @@ function makeStubSupabase(opts: {
         delete() {
           return {
             eq(col: string, val: unknown) {
+              ops.push({ kind: 'delete', table, payload: { col, val } });
               // Delete rows in `table` whose column `col` equals `val`.
               for (const r of inserted) {
                 if (r.table === table) {
@@ -160,10 +165,29 @@ function makeStubSupabase(opts: {
             },
           };
         },
+        update(vals: Record<string, unknown>) {
+          return {
+            eq(col1: string, val1: unknown) {
+              return {
+                eq(col2: string, val2: unknown) {
+                  if (opts.failArchive && table === 'workout_programs') {
+                    return Promise.resolve({ data: null, error: { message: 'archive failed' } });
+                  }
+                  ops.push({
+                    kind: 'update',
+                    table,
+                    payload: { vals, filters: [[col1, val1], [col2, val2]] },
+                  });
+                  return Promise.resolve({ data: null, error: null });
+                },
+              };
+            },
+          };
+        },
       };
     },
   };
-  return { client, inserted };
+  return { client, inserted, ops };
 }
 
 function deps(overrides: Partial<Deps> = {}): Deps {
@@ -413,4 +437,85 @@ Deno.test('index: ship → response includes report summary', async () => {
   assert(body.report, 'report present');
   assertEquals(typeof body.report.hard_gates_total, 'number');
   assertEquals(typeof body.report.hard_gates_passed, 'number');
+});
+
+// ---------------------------------------------------------------------------
+// persistProgram: auto-archive + scheduled_date (GEN-HYG-01/02)
+// ---------------------------------------------------------------------------
+
+Deno.test('persist: archive update runs BEFORE new program insert', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 200);
+
+  // First workout_programs op must be an update archiving status=active → archived
+  const programOps = stub.ops.filter((o) => o.table === 'workout_programs');
+  assert(programOps.length >= 2, 'expected archive update + program insert');
+  assertEquals(programOps[0].kind, 'update');
+  const upd = programOps[0].payload as { vals: { status: string }; filters: [string, unknown][] };
+  assertEquals(upd.vals.status, 'archived');
+  // Filters: (user_id=<id>, status='active')
+  const fmap = Object.fromEntries(upd.filters) as Record<string, unknown>;
+  assertEquals(fmap.user_id, 'user-1');
+  assertEquals(fmap.status, 'active');
+  assertEquals(programOps[1].kind, 'insert');
+});
+
+Deno.test('persist: every inserted session row has a valid scheduled_date', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 200);
+
+  const sessionInserts = stub.inserted.filter((i) => i.table === 'workout_sessions');
+  assert(sessionInserts.length >= 1);
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  let total = 0;
+  for (const ins of sessionInserts) {
+    for (const row of ins.rows) {
+      const sd = (row as { scheduled_date?: string }).scheduled_date;
+      assert(typeof sd === 'string', 'scheduled_date is a string');
+      assert(datePattern.test(sd!), `scheduled_date matches YYYY-MM-DD (got ${sd})`);
+      total++;
+    }
+  }
+  assert(total > 0, 'at least one session row persisted');
+});
+
+Deno.test('persist: null profile.available_days still yields valid dates (default)', async () => {
+  const profileNoDays = { ...validProfile, available_days: null };
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: profileNoDays });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 200);
+  const sessionInserts = stub.inserted.filter((i) => i.table === 'workout_sessions');
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  for (const ins of sessionInserts) {
+    for (const row of ins.rows) {
+      const sd = (row as { scheduled_date?: string }).scheduled_date;
+      assert(typeof sd === 'string' && datePattern.test(sd), 'valid date under null available_days');
+    }
+  }
+});
+
+Deno.test('persist: archive failure → 500 and no program inserted', async () => {
+  const stub = makeStubSupabase({ authUserId: 'user-1', profile: validProfile, failArchive: true });
+  const d = deps({ supabase: stub.client as Deps['supabase'] });
+  const r = await handleRequest(
+    req({ profile_id: 'profile-1' }, { authorization: 'Bearer ok' }),
+    d,
+  );
+  assertEquals(r.status, 500);
+  const progInserts = stub.inserted.filter((i) => i.table === 'workout_programs');
+  assertEquals(progInserts.length, 0, 'no program row inserted when archive fails');
 });

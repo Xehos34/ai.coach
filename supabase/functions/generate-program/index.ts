@@ -127,12 +127,18 @@ function mapInjuriesToTags(raw: unknown): InjuryTag[] {
 // DB column renames + injury/goal/experience vocabulary mapping.
 // normalizeProfile() does final clamps/defaults on whatever we pass through here.
 function adaptProfileRow(row: Record<string, unknown>): Record<string, unknown> {
+  const freq = typeof row.training_frequency === 'number' ? row.training_frequency : 4;
   return {
     ...row,
     // Column rename: training_experience → experience
     experience: row.training_experience ?? row.experience,
     // Column rename: injuries (display strings) → injury_tags (closed-set codes)
     injury_tags: mapInjuriesToTags(row.injuries ?? row.injury_tags),
+    // Phase 5 / 05-01: pre-compute weekday layout (numeric 0..6) for scheduled_date.
+    available_days_numeric: normalizeAvailableDays(
+      row.available_days as string[] | null | undefined,
+      freq,
+    ),
   };
 }
 
@@ -153,6 +159,11 @@ export interface SupabaseLike {
         then(resolve: (v: { data: Record<string, unknown>[] | null; error: { message: string } | null }) => void): Promise<unknown>;
       };
       then(resolve: (v: { data: Record<string, unknown>[] | null; error: { message: string } | null }) => void): Promise<unknown>;
+    };
+    update(vals: Record<string, unknown>): {
+      eq(col: string, val: unknown): {
+        eq(col: string, val: unknown): Promise<{ data: unknown; error: { message: string } | null }>;
+      };
     };
     delete(): {
       eq(col: string, val: unknown): Promise<{ data: unknown; error: unknown }>;
@@ -185,15 +196,31 @@ async function persistProgram(
   supabase: SupabaseLike,
   userId: string,
   program: GeneratedProgram,
+  profile: { available_days_numeric?: number[]; training_frequency?: number },
 ): Promise<PersistResult> {
-  // Insert workout_programs row first.
+  // Phase 5 / 05-01: Auto-archive any prior active program for this user BEFORE
+  // inserting the new one. Unique partial index `uniq_active_program_per_user`
+  // (migration 012) would otherwise reject the insert. Fail loud on error.
+  {
+    const archRes = await supabase
+      .from('workout_programs')
+      .update({ status: 'archived' })
+      .eq('user_id', userId)
+      .eq('status', 'active');
+    if (archRes?.error) {
+      throw new Error(`failed to archive prior active program: ${archRes.error.message}`);
+    }
+  }
+
+  // Insert workout_programs row.
+  const startDateStr = new Date().toISOString().slice(0, 10);
   const programRow = {
     user_id: userId,
     program_name: program.program_name ?? 'Generated Program',
     program_type: program.program_type ?? 'hypertrophy',
     phase: program.phase ?? 'hypertrophy',
     mesocycle_number: 1,
-    start_date: new Date().toISOString().slice(0, 10),
+    start_date: startDateStr,
     weeks_duration: program.mesocycle_weeks ?? program.weeks.length,
     current_week: 1,
     frequency: program.weeks[0]?.sessions.length ?? 0,
@@ -202,6 +229,12 @@ async function persistProgram(
     generation_context: { summary: program.summary ?? '' },
     status: 'active',
   };
+
+  // Resolve weekday layout for scheduled_date. Helpers guarantee a non-empty array.
+  const weekdays = profile.available_days_numeric && profile.available_days_numeric.length > 0
+    ? profile.available_days_numeric
+    : normalizeAvailableDays(null, profile.training_frequency ?? 4);
+  const startDate = new Date(startDateStr + 'T00:00:00Z');
 
   const insP = supabase.from('workout_programs').insert(programRow);
   // We need the id back, prefer .select().single() shape.
@@ -228,6 +261,8 @@ async function persistProgram(
         day_name: `Week ${wk.week_number} Day ${s.session_number}`,
         day_number: s.day_of_week ?? s.session_number,
         week_number: wk.week_number,
+        // GEN-HYG-01: every generated session ships with a non-null scheduled_date.
+        scheduled_date: scheduledDateFor(startDate, weekdays, wk.week_number, s.session_number),
         status: 'scheduled',
         duration_minutes: s.estimated_duration_min ?? null,
         notes: wk.is_deload ? 'Deload week' : null,
@@ -399,7 +434,11 @@ export async function handleRequest(req: Request, deps: Deps): Promise<Response>
 
   // Ship: persist atomically.
   try {
-    const { program_id } = await persistProgram(deps.supabase, userId, program);
+    const profileForPersist = {
+      available_days_numeric: (profile as unknown as { available_days_numeric?: number[] }).available_days_numeric,
+      training_frequency: (profile as unknown as { training_frequency?: number }).training_frequency,
+    };
+    const { program_id } = await persistProgram(deps.supabase, userId, program, profileForPersist);
     return json(200, { ship, program_id, report });
   } catch (err) {
     return json(500, { error: 'persistence_failed', message: (err as Error).message });

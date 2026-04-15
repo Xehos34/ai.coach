@@ -16,7 +16,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Bot + Program Generation** - Telegram bot with onboarding, AI workout program generation, and operational infrastructure (completed 2026-03-21)
 - [ ] **Phase 3: Mini App + Workout Loop** - React Mini App with full daily workout session experience
 - [x] **Phase 4: Quality-First Program Generation Pipeline** - Replace monolithic n8n generator with deterministic Edge Function pipeline (4-gate smoke test post-04-06 pivot; only step-7 narration uses LLM)
-- [ ] **Phase 5: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation
+- [ ] **Phase 5: Generator Hygiene + Week Calendar + Dashboard v2** - Fix scheduled_date + duplicate-active bugs, add week calendar, build dashboard widgets (stats, volume bars, heatmap, PRs, recent workouts, muscle recovery map)
+- [ ] **Phase 6: In-Session AI Coach** - Streaming coach chat inside Active Workout with full context (current session, history, program, profile, KB RAG), quick-action chips, set-row redesign
+- [ ] **Phase 7: Social / XP / Leaderboard** - Friend invite via Telegram deep-link, XP event table + rubric, friends-scope leaderboard widget, streak/XP header chrome
+- [ ] **Phase 8: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation (was Phase 5)
 
 ## Phase Details
 
@@ -102,9 +105,44 @@ Plans:
 - [x] 04-05-PLAN.md — n8n router cutover to Edge Function (Stream E)
 - [x] 04-06-PLAN.md — Deterministic rewrite: rip out LLM picker + clamp + repair, replace with lookup tables; shrink rubric to smoke test
 
-### Phase 5: Nutrition, Progress, and Intelligence
+### Phase 5: Generator Hygiene + Week Calendar + Dashboard v2
+**Goal**: The dashboard is a real command center — user sees the whole training week at a glance, reviews strength and volume trends, tracks recovery per muscle, and the program generator stops shipping broken programs (undated sessions, duplicate active programs).
+**Depends on**: Phase 3 (Mini App) and Phase 4 (deterministic generator)
+**Requirements**: DASH-01..DASH-07, CAL-01..CAL-03, GEN-HYG-01..GEN-HYG-03 (to be added in REQUIREMENTS.md during planning)
+**Success Criteria** (what must be TRUE):
+  1. Running the program generator produces sessions with `scheduled_date` populated on every row, and any previous active program for that user is auto-archived — no more duplicate-active state
+  2. Dashboard shows a Mon–Sun week calendar strip indicating each day's state (scheduled / rest / in-progress / completed) and a session can be rescheduled to another weekday via a "move to…" menu
+  3. Dashboard widgets render from real data: this-week stat tiles, 7-day volume bars, 4-week consistency heatmap, Personal Records list, Recent Workouts cards
+  4. Muscle Map shows per-muscle recovery (0–1 soreness decayed from last-session volume, ~48h half-life) via a server-side function
+  5. Visual theme (palette + typography) is applied consistently across Dashboard, Active Workout, Exercise Library, Workout History
+**Plans**: TBD (expected 5 plans)
+
+### Phase 6: In-Session AI Coach
+**Goal**: During an active workout the user can ask the AI coach anything and get an answer grounded in full context — current session, last N sessions, program, profile, and the exercise knowledge base — streamed back in the Active Workout page.
+**Depends on**: Phase 5 (dashboard + calendar exist; context shape is stable)
+**Requirements**: COACH-01..COACH-06, AW-V2-01..AW-V2-03 (to be added during planning)
+**Success Criteria** (what must be TRUE):
+  1. Active Workout page has a Log / Timer / Coach tab toggle; Coach tab opens a chat UI with quick-action chips
+  2. A new `coach-chat` Edge Function streams MEDIUM-tier completions with a context bundle (current session state, last 5 sessions, program summary, user profile, KB RAG top-k)
+  3. Chat messages persist to `conversation_history` with session and program FKs
+  4. Quick-action chips are wired to concrete behaviors — "Suggest next weight" reads the active set, "Swap exercise" triggers the existing n8n coach-swap handler
+  5. Set-row UI is redesigned (inline weight + reps inputs, clearer checked state) per mockup 1
+**Plans**: TBD (expected 5 plans)
+
+### Phase 7: Social / XP / Leaderboard
+**Goal**: User can invite friends via a Telegram deep-link, earns XP for every workout action, and sees a weekly leaderboard scoped to their friend circle on the dashboard.
+**Depends on**: Phase 5 (dashboard exists to hold the leaderboard widget)
+**Requirements**: XP-01..XP-04, SOC-01..SOC-03 (to be added during planning)
+**Success Criteria** (what must be TRUE):
+  1. `user_xp_events` table captures every XP-earning action (set completed, session finished, new PR, streak milestone) with a deterministic rubric in a lookup table — no LLM involved in scoring
+  2. User can send a friend-invite deep-link `t.me/FitCoachBot?start=invite_<token>`; accepting the link creates a bidirectional `friendships` row
+  3. Dashboard leaderboard widget shows the user and their accepted friends ranked by weekly XP, with streak badges
+  4. Header chrome displays current XP total and active streak, updated in real-time via Supabase Realtime subscription
+**Plans**: TBD (expected 4 plans)
+
+### Phase 8: Nutrition, Progress, and Intelligence
 **Goal**: The daily feedback loop is complete — user can track meals, see macro progress, review weight and strength trends, receive weekly AI check-ins, and be reminded by automated n8n workflows
-**Depends on**: Phase 4
+**Depends on**: Phase 7 (was previously Phase 5 before the 2026-04-15 reshuffle)
 **Requirements**: NUTR-01, NUTR-02, NUTR-03, NUTR-04, RCPE-01, RCPE-02, RCPE-03, PROG-01, PROG-02, PROG-03, PROG-04, PROG-05, AINT-01, AINT-02, AINT-03, AUTO-01, AUTO-02, AUTO-03, TGMA-06, TGMA-07, TGMA-08, TGMA-09, TGMA-10
 **Success Criteria** (what must be TRUE):
   1. User can log a meal via natural language in Telegram and macros are resolved against USDA FoodData Central API (not LLM estimation); daily macro summary shows consumed vs target
@@ -117,12 +155,15 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-03-20 |
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
 | 3. Mini App + Workout Loop | 7/8 | Executing   | - |
-| 4. Quality-First Program Generation Pipeline | 5/6 | Executing (04-06 pivot: deterministic rewrite) | - |
-| 5. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |
+| 4. Quality-First Program Generation Pipeline | 6/6 | Complete (04-06 deterministic pivot) | 2026-04-15 |
+| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 0/TBD | Not started | - |
+| 6. In-Session AI Coach | 0/TBD | Not started | - |
+| 7. Social / XP / Leaderboard | 0/TBD | Not started | - |
+| 8. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

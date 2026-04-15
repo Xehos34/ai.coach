@@ -142,6 +142,13 @@ export async function pickExercises(
 
     const candidateIds = new Set(candidates.map((c) => c.id));
     const exercises: ProgramExercise[] = [];
+    const usedInSession = new Set<string>();
+
+    // Given a desired pattern, return the highest-ranked candidate not yet used this session.
+    const freshAlt = (desiredPattern: string): Exercise | undefined => {
+      return candidates.find((c) => c.movement_pattern === desiredPattern && !usedInSession.has(c.id))
+        ?? candidates.find((c) => !usedInSession.has(c.id));
+    };
 
     for (let slot = 0; slot < slotsNeeded; slot++) {
       const desiredPattern = patterns[slot];
@@ -150,22 +157,24 @@ export async function pickExercises(
 
       if (pickEntry) {
         const id = pickEntry.exercise_id;
-        if (narrowedById.has(id) && candidateIds.has(id)) {
+        if (narrowedById.has(id) && candidateIds.has(id) && !usedInSession.has(id)) {
           chosen = narrowedById.get(id)!;
         } else {
-          // Substitution fallback: highest-ranked candidate matching the pattern.
-          const alt = candidates.find((c) => c.movement_pattern === desiredPattern) ?? candidates[0];
+          // Substitution fallback — skip duplicates, prefer pattern match.
+          const alt = freshAlt(desiredPattern);
           if (alt) {
             chosen = alt;
-            caveats.push(`Session ${i + 1} slot ${slot}: substituted ${id} → ${alt.id} (not in whitelist)`);
+            const reason = usedInSession.has(id) ? 'duplicate' : 'not in whitelist';
+            caveats.push(`Session ${i + 1} slot ${slot}: substituted ${id} → ${alt.id} (${reason})`);
           }
         }
       } else {
-        const alt = candidates.find((c) => c.movement_pattern === desiredPattern) ?? candidates[slot] ?? candidates[0];
+        const alt = freshAlt(desiredPattern);
         if (alt) chosen = alt;
       }
 
       if (!chosen) continue; // no viable candidate; skip
+      usedInSession.add(chosen.id);
 
       exercises.push({
         exercise_id: chosen.id,

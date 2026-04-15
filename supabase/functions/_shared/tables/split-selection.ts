@@ -60,8 +60,9 @@ const UPPER_A: SessionTemplate = {
 const UPPER_B: SessionTemplate = {
   name: 'Upper B',
   split: 'upper_lower',
-  muscle_emphasis: ['back', 'chest', 'biceps', 'triceps'],
-  movement_patterns: ['vertical_pull', 'incline_push', 'bicep_iso', 'tricep_iso'],
+  // Close-grip horizontal push gives triceps a compound slot (satisfies G21).
+  muscle_emphasis: ['back', 'chest', 'triceps', 'biceps'],
+  movement_patterns: ['vertical_pull', 'incline_push', 'close_grip_push', 'bicep_iso'],
 };
 
 const LOWER_A: SessionTemplate = {
@@ -74,8 +75,9 @@ const LOWER_A: SessionTemplate = {
 const LOWER_B: SessionTemplate = {
   name: 'Lower B',
   split: 'upper_lower',
-  muscle_emphasis: ['hamstrings', 'glutes', 'calves', 'core'],
-  movement_patterns: ['hinge', 'hip_thrust', 'calf_raise', 'core'],
+  // Added leg_press to guarantee quad freq ≥ 2/wk (hits G15 MEV floor).
+  muscle_emphasis: ['hamstrings', 'glutes', 'quads', 'calves'],
+  movement_patterns: ['hinge', 'hip_thrust', 'leg_press', 'calf_raise'],
 };
 
 const WEAK_POINT: SessionTemplate = {

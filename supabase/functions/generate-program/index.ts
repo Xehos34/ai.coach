@@ -12,8 +12,46 @@ import { runPipeline } from './orchestrator.ts';
 import type { Exercise } from './steps/03-pick-exercises.ts';
 import type { Transport } from '../_shared/llm/transport.ts';
 import { openRouterTransport } from '../_shared/llm/transport.ts';
-import type { GeneratedProgram, NormalizedProfile, EvalReport } from '../_shared/rubric/types.ts';
+import type { GeneratedProgram, NormalizedProfile, EvalReport, InjuryTag } from '../_shared/rubric/types.ts';
 import { loadWhitelist, type WhitelistSupabase } from './whitelist.ts';
+
+// Map free-text injury labels (user-facing) → closed-set InjuryTag(s).
+// Conservative substring match, case-insensitive. A single label may map to multiple tags.
+function mapInjuriesToTags(raw: unknown): InjuryTag[] {
+  if (!Array.isArray(raw)) return [];
+  const tags = new Set<InjuryTag>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const s = item.toLowerCase();
+    const hasDisc = /disc|herni|bulg|sciatic/.test(s);
+    const hasLowBack = /low.?back|lumbar|l[1-5]|sacral|si joint/.test(s);
+    if (hasLowBack && hasDisc) tags.add('lower_back_disc');
+    else if (hasLowBack) tags.add('lower_back_general');
+    if (/impinge|rotator cuff|subacromial/.test(s)) tags.add('shoulder_impingement');
+    else if (/shoulder/.test(s)) tags.add('shoulder_general');
+    if (/meniscus/.test(s)) tags.add('knee_meniscus');
+    else if (/knee|patell/.test(s)) tags.add('knee_pain');
+    if (/hip.*impinge|fai/.test(s)) tags.add('hip_impingement');
+    else if (/hip/.test(s)) tags.add('hip_general');
+    if (/tennis elbow|golfer|tendino|epicond/.test(s)) tags.add('elbow_tendinopathy');
+    if (/wrist/.test(s)) tags.add('wrist_pain');
+    if (/neck|cervical/.test(s)) tags.add('neck_general');
+  }
+  return [...tags];
+}
+
+// Convert raw DB row shape → NormalizedProfile input shape.
+// DB column renames + injury/goal/experience vocabulary mapping.
+// normalizeProfile() does final clamps/defaults on whatever we pass through here.
+function adaptProfileRow(row: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...row,
+    // Column rename: training_experience → experience
+    experience: row.training_experience ?? row.experience,
+    // Column rename: injuries (display strings) → injury_tags (closed-set codes)
+    injury_tags: mapInjuriesToTags(row.injuries ?? row.injury_tags),
+  };
+}
 
 // Minimal Supabase client surface we use. Keeps the test stub small.
 export interface SupabaseLike {
@@ -253,7 +291,7 @@ export async function handleRequest(req: Request, deps: Deps): Promise<Response>
     return json(404, { error: 'profile_not_found' });
   }
 
-  const profile = profileRow as unknown as NormalizedProfile;
+  const profile = adaptProfileRow(profileRow) as unknown as NormalizedProfile;
 
   // Pipeline.
   let program: GeneratedProgram;

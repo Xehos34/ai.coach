@@ -115,9 +115,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Phase 5 — Generator Hygiene + Week Calendar + Dashboard v2
 
-- [ ] **GEN-HYG-01**: Every generated workout_sessions row ships with a non-null scheduled_date computed from program.start_date + user_profiles.available_days (default Mon/Tue/Thu/Fri for freq=4 if null) + week_number + session_number. [Plan 05-01]
-- [ ] **GEN-HYG-02**: Generating a new active program auto-archives any prior active program for that user in the same persistProgram call. [Plan 05-01]
-- [ ] **GEN-HYG-03**: DB-level unique partial index on workout_programs(user_id) WHERE status=active blocks duplicate-active state; migration 012 dedups existing history. [Plan 05-01]
+- [x] **GEN-HYG-01**: Every generated workout_sessions row ships with a non-null scheduled_date computed from program.start_date + user_profiles.available_days (default Mon/Tue/Thu/Fri for freq=4 if null) + week_number + session_number. [Plan 05-01]
+- [x] **GEN-HYG-02**: Generating a new active program auto-archives any prior active program for that user in the same persistProgram call. [Plan 05-01]
+- [x] **GEN-HYG-03**: DB-level unique partial index on workout_programs(user_id) WHERE status=active blocks duplicate-active state; migration 012 dedups existing history. [Plan 05-01]
 - [ ] **CAL-01**: Dashboard shows a Mon-Sun week calendar strip with state pills (scheduled / rest / in-progress / completed) and today visually distinct. [Plan 05-04]
 - [ ] **CAL-02**: Tapping a calendar cell navigates to /session/:sessionId on scheduled days and opens an empty rest-day sheet on rest days. [Plan 05-04]
 - [ ] **CAL-03**: A kebab menu on non-completed scheduled cells opens a Move-to sheet listing the 6 other weekdays; selection calls reschedule_session RPC which rejects completed sessions at DB layer. [Plans 05-02 + 05-04]
@@ -131,7 +131,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **VIS-01**: Gym-notebook v2 palette applied via :root CSS custom properties + Tailwind extend.colors; no hardcoded hex/rgb in migrated source. [Plan 05-03]
 - [ ] **VIS-02**: DM Sans (UI) and Bitter (display/numeric) fonts load from Google Fonts on app boot; body uses DM Sans; .font-display utility targets numerics. [Plan 05-03]
 - [ ] **VIS-03**: Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs render under the v2 palette without layout or behavior changes. BottomTabs is restyle-only: keep existing tab set (no rename to Log/Programs/Analytics/Coach), swap emoji for outline SVG icons, apply teal active accent. [Plan 05-03]
-- [ ] **GEN-HYG-04**: Migration 012 adds a CHECK constraint on workout_programs.status restricting it to ('generating','ready','active','archived','paused','completed'). Plan 05-01 audits all existing status literals across supabase/, n8n/, mini-app/ before enabling the CHECK to avoid prod breakage. [Plan 05-01]
+- [x] **GEN-HYG-04**: Migration 012 adds a CHECK constraint on workout_programs.status restricting it to ('generating','ready','active','archived','paused','completed'). Plan 05-01 audits all existing status literals across supabase/, n8n/, mini-app/ before enabling the CHECK to avoid prod breakage. [Plan 05-01]
 - [ ] **STREAK-01**: Streak is computed as consecutive ISO weeks (Mon-Sun) where completed-session count >= user_profiles.training_frequency. Surfaced via get_weekly_streak RPC returning { weeks, current_week_progress, required }. useStreak.ts is rewritten to consume the RPC; all day-consecutive logic removed. [Plans 05-02 + 05-05]
 
 ## v2 Requirements
@@ -234,9 +234,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | QUAL-04 | Phase 4 | Complete |
 | QUAL-05 | Phase 4 | Complete |
 | QUAL-06 | Phase 4 | Complete |
-| GEN-HYG-01 | Phase 5 | Pending |
-| GEN-HYG-02 | Phase 5 | Pending |
-| GEN-HYG-03 | Phase 5 | Pending |
+| GEN-HYG-01 | Phase 5 | Complete |
+| GEN-HYG-02 | Phase 5 | Complete |
+| GEN-HYG-03 | Phase 5 | Complete |
 | CAL-01 | Phase 5 | Pending |
 | CAL-02 | Phase 5 | Pending |
 | CAL-03 | Phase 5 | Pending |
@@ -250,7 +250,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | VIS-01 | Phase 5 | Pending |
 | VIS-02 | Phase 5 | Pending |
 | VIS-03 | Phase 5 | Pending |
-| GEN-HYG-04 | Phase 5 | Pending |
+| GEN-HYG-04 | Phase 5 | Complete |
 | STREAK-01 | Phase 5 | Pending |
 
 **Coverage:**

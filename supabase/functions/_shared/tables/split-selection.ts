@@ -112,7 +112,9 @@ const WEAK_POINT: SessionTemplate = {
   name: 'Weak Point',
   split: 'upper_lower',
   muscle_emphasis: ['rear_delts', 'side_delts', 'biceps', 'triceps', 'calves'],
-  movement_patterns: ['rear_delt_iso', 'lateral_raise', 'bicep_iso', 'tricep_iso', 'calf_raise'],
+  // close_grip_push is a compound tricep movement — keeps accessory intent while
+  // guaranteeing G02 (every session has ≥1 compound) after the 04-06 pivot.
+  movement_patterns: ['close_grip_push', 'rear_delt_iso', 'lateral_raise', 'bicep_iso', 'tricep_iso', 'calf_raise'],
 };
 
 const PUSH_A: SessionTemplate = {

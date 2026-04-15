@@ -51,6 +51,83 @@ function mapCategory(dbCategory: string | null): ExerciseCategory {
   return 'isolation';
 }
 
+// DB only stores coarse patterns (push/pull/hinge/squat/isometric/rotation/carry).
+// Our split-selection templates reference a finer taxonomy (vertical_push, bicep_iso,
+// knee_flexion, etc.). Enrich here by inspecting (db_pattern, primary_muscle, category, name)
+// so the picker's pattern-match scoring works. Returns the finer pattern; falls back
+// to the DB pattern when no refinement applies.
+function enrichPattern(
+  dbPattern: string | null,
+  primary: string | null,
+  category: string | null,
+  name: string,
+): string {
+  const p = (dbPattern ?? '').toLowerCase();
+  const m = (primary ?? '').toLowerCase();
+  const nm = name.toLowerCase();
+  const iso = category === 'isolation';
+
+  if (p === 'push') {
+    if (m === 'shoulders') {
+      if (nm.includes('lateral') || nm.includes('side raise')) return 'lateral_raise';
+      if (iso) return 'shoulder_iso';
+      return 'vertical_push';
+    }
+    if (m === 'triceps') {
+      if (iso) return 'tricep_iso';
+      return 'close_grip_push';
+    }
+    if (m === 'chest') {
+      if (nm.includes('fly') || nm.includes('flye')) return 'cable_fly';
+      if (nm.includes('incline')) return 'incline_push';
+      return 'horizontal_push';
+    }
+    return 'horizontal_push';
+  }
+
+  if (p === 'pull') {
+    if (m === 'biceps') return 'bicep_iso';
+    if (m === 'back') {
+      if (nm.includes('pullup') || nm.includes('pull-up') || nm.includes('pulldown') || nm.includes('lat pull')) return 'vertical_pull';
+      return 'horizontal_pull';
+    }
+    if (m === 'shoulders' && (nm.includes('rear') || nm.includes('face pull') || nm.includes('reverse fly'))) return 'rear_delt_iso';
+    return 'horizontal_pull';
+  }
+
+  if (p === 'hinge') {
+    if (m === 'hamstrings') {
+      if (nm.includes('curl')) return 'knee_flexion';
+      return 'hinge';
+    }
+    if (m === 'glutes') {
+      if (nm.includes('thrust') || nm.includes('bridge')) return 'hip_thrust';
+      return 'hip_thrust';
+    }
+    return 'hinge';
+  }
+
+  if (p === 'squat') {
+    if (m === 'quads') {
+      if (nm.includes('leg press')) return 'leg_press';
+      return 'knee_dominant';
+    }
+    if (m === 'glutes') {
+      if (nm.includes('thrust') || nm.includes('bridge')) return 'hip_thrust';
+      return 'knee_dominant';
+    }
+    if (m === 'calves') return 'calf_raise';
+    return 'knee_dominant';
+  }
+
+  if (p === 'isometric') {
+    if (m === 'core') return 'core';
+    return 'isometric';
+  }
+
+  return dbPattern ?? 'unknown';
+}
+
 function mapRow(row: ExerciseRow): Exercise {
   return {
     id: row.id,
@@ -59,7 +136,7 @@ function mapRow(row: ExerciseRow): Exercise {
     muscle_secondary: (row.muscle_groups_secondary ?? []) as Muscle[],
     equipment_required: row.equipment_required ?? [],
     category: mapCategory(row.category),
-    movement_pattern: row.movement_pattern ?? 'unknown',
+    movement_pattern: enrichPattern(row.movement_pattern, row.muscle_group_primary, row.category, row.name),
     // rank left unset; defaults to 0 in the picker's scoring.
   };
 }

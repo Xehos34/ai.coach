@@ -36,5 +36,6 @@ run_bash_test scripts/test-pr-detection.sh "PR detection harness"
 run_bash_test scripts/test-phase3-nl-log-fallback.sh "NL log fallback harness"
 run_bash_test scripts/test-phase3-nl-log-reply.sh "NL log reply harness"
 run_bash_test scripts/test-phase3-coach-swap.sh "Coach swap harness"
+run_bash_test scripts/test-phase3-e2e.sh "Playwright E2E"
 
 echo "PHASE 3 FULL: all green"

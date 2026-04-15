@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { useLaunchParams } from '@telegram-apps/sdk-react';
+import { useUserId } from '@/lib/useUserId';
 import { useHistory } from '@/features/history/useHistory';
 import { usePRs } from '@/features/history/usePRs';
 import { HistorySessionRow } from '@/components/HistorySessionRow';
@@ -7,8 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function WorkoutHistory() {
   const navigate = useNavigate();
-  const launchParams = useLaunchParams();
-  const userId = launchParams.initData?.user?.id?.toString() ?? '';
+  const userId = useUserId();
   const { data: rows = [], isLoading } = useHistory(userId);
   const { data: prSet = new Set<string>() } = usePRs(userId, rows.map((r) => r.id));
 

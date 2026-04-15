@@ -1,12 +1,12 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import {
-  useLaunchParams,
   disableVerticalSwipes,
   enableVerticalSwipes,
   hapticFeedback,
 } from '@telegram-apps/sdk-react';
 import { supabase } from '@/lib/supabase';
+import { useUserId } from '@/lib/useUserId';
 import { useSession } from '@/features/session/useSession';
 import { useLogSet } from '@/features/session/useLogSet';
 import { useRestTimer } from '@/features/session/useRestTimer';
@@ -19,8 +19,7 @@ import { FinishWorkoutDialog } from '@/components/FinishWorkoutDialog';
 export default function ActiveWorkout() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const navigate = useNavigate();
-  const launchParams = useLaunchParams();
-  const userId = launchParams.initData?.user?.id?.toString() ?? '';
+  const userId = useUserId();
 
   const { data: session, isLoading, refetch } = useSession(sessionId!);
   const logSet = useLogSet();
@@ -75,35 +74,42 @@ export default function ActiveWorkout() {
     return () => clearInterval(id);
   }, []);
 
-  if (isLoading || !session) {
+  // Derive current exercise safely (may be undefined while loading)
+  const currentExercise = session?.workout_exercises?.[exerciseIdx];
+
+  // All hooks must be called unconditionally (Rules of Hooks)
+  const { data: progression } = useAutoProgression(
+    userId,
+    currentExercise?.exercise?.id ?? '',
+    Number(currentExercise?.target_weight_kg ?? 0)
+  );
+
+  const [weight, setWeight] = useState<number>(0);
+  const [reps, setReps] = useState<number>(8);
+
+  // Sync weight/reps when session data or progression arrives
+  useEffect(() => {
+    if (progression?.recommended_kg != null) {
+      setWeight(Number(progression.recommended_kg));
+    } else if (currentExercise?.target_weight_kg != null) {
+      setWeight(Number(currentExercise.target_weight_kg));
+    }
+  }, [progression?.recommended_kg, currentExercise?.target_weight_kg]);
+
+  useEffect(() => {
+    if (currentExercise?.target_reps_min != null) {
+      setReps(currentExercise.target_reps_min);
+    }
+  }, [currentExercise?.target_reps_min]);
+
+  if (isLoading || !session || !currentExercise) {
     return <div className="p-4 text-lg">Loading session…</div>;
   }
 
-  const currentExercise = session.workout_exercises[exerciseIdx];
   const setsLogged = currentExercise.workout_sets.filter(
     (s: Record<string, unknown>) => s.completed && !s.skipped
   );
   const nextSetNumber = setsLogged.length + 1;
-
-  // Auto-progression pre-fill
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const { data: progression } = useAutoProgression(
-    userId,
-    currentExercise.exercise.id,
-    Number(currentExercise.target_weight_kg ?? 0)
-  );
-
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const [weight, setWeight] = useState<number>(Number(currentExercise.target_weight_kg ?? 0));
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const [reps, setReps] = useState<number>(currentExercise.target_reps_min ?? 8);
-
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  useEffect(() => {
-    if (progression?.recommended_kg != null) {
-      setWeight(Number(progression.recommended_kg));
-    }
-  }, [progression?.recommended_kg]);
 
   const elapsedMin = session.started_at
     ? Math.floor((nowMs - new Date(session.started_at).getTime()) / 60_000)

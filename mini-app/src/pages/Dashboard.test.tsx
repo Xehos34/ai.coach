@@ -50,8 +50,8 @@ function wrapper(children: React.ReactNode) {
 
 const activeProgram = {
   id: 'prog-1',
-  name: 'Push Pull Legs',
-  duration_weeks: 8,
+  program_name: 'Push Pull Legs',
+  weeks_duration: 8,
   current_week: 2,
   status: 'active',
 };
@@ -124,8 +124,8 @@ describe('Dashboard', () => {
         state: 'ready',
         program: {
           id: 'prog-3',
-          name: 'Ready Program',
-          duration_weeks: 12,
+          program_name: 'Ready Program',
+          weeks_duration: 12,
           current_week: 1,
           status: 'ready',
         },

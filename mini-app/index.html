@@ -6,8 +6,31 @@
     <title>FitCoach</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="background:#fff;color:#111;font-family:system-ui;margin:0">
+    <div id="root">
+      <div id="boot-ping" style="padding:16px;color:#111;background:#fff">
+        <h2 style="font-size:18px;font-weight:700;margin:0 0 8px">Loading FitCoach…</h2>
+        <p id="boot-step" style="font-size:13px;color:#666;margin:0">Fetching app bundle…</p>
+        <pre id="boot-err" style="font-size:11px;color:#c00;white-space:pre-wrap;margin-top:12px;display:none"></pre>
+      </div>
+    </div>
+    <script>
+      // Catch any early errors so they render visibly
+      window.addEventListener('error', function(e) {
+        var el = document.getElementById('boot-err');
+        if (el) {
+          el.style.display = 'block';
+          el.textContent = 'ERROR: ' + (e.message || e.error) + '\n' + (e.filename || '') + ':' + (e.lineno || '') + ':' + (e.colno || '');
+        }
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        var el = document.getElementById('boot-err');
+        if (el) {
+          el.style.display = 'block';
+          el.textContent = 'PROMISE REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason));
+        }
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -12,8 +12,8 @@ export interface Session {
 
 export interface Program {
   id: string;
-  name: string;
-  duration_weeks: number;
+  program_name: string;
+  weeks_duration: number;
   current_week?: number;
   status?: string;
 }
@@ -35,7 +35,7 @@ export function useToday(userId: string | undefined) {
       // 1. Find the user's active program
       const { data: program, error: pErr } = await supabase
         .from('workout_programs')
-        .select('id, name, duration_weeks, current_week, status')
+        .select('id, program_name, weeks_duration, current_week, status')
         .eq('user_id', userId)
         .in('status', ['active', 'generating', 'ready'])
         .order('start_date', { ascending: false })

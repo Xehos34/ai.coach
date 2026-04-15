@@ -15,6 +15,9 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+// ── useUserId mock ──────────────────────────────────────────────────────────
+vi.mock('@/lib/useUserId', () => ({ useUserId: () => '123' }));
+
 // ── Telegram SDK mock (v2 API: direct functions + namespaces) ────────────────
 // Factory is fully self-contained (no outer variable refs) — mocks stored on module
 vi.mock('@telegram-apps/sdk-react', () => {

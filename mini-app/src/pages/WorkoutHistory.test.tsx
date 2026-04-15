@@ -4,11 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { createElement } from 'react';
 
-vi.mock('@telegram-apps/sdk-react', () => ({
-  useLaunchParams: () => ({
-    initData: { user: { id: 123456 } },
-  }),
-}));
+vi.mock('@/lib/useUserId', () => ({ useUserId: () => '123456' }));
 
 vi.mock('@/features/history/useHistory', () => ({
   useHistory: vi.fn(),

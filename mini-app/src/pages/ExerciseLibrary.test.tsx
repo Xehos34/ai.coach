@@ -4,12 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { createElement } from 'react';
 
-// Mock useLaunchParams for userId
-vi.mock('@telegram-apps/sdk-react', () => ({
-  useLaunchParams: () => ({
-    initData: { user: { id: 123456 } },
-  }),
-}));
+// Mock useUserId
+vi.mock('@/lib/useUserId', () => ({ useUserId: () => '123456' }));
 
 // Mock useExerciseSearch hook
 vi.mock('@/features/library/useExerciseSearch', () => ({

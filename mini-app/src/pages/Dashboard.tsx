@@ -96,7 +96,7 @@ export default function Dashboard() {
       {(state.state === 'scheduled' || state.state === 'in_progress') && (
         <div className="text-xs text-muted-foreground space-y-1">
           <p>
-            Week {state.program.current_week ?? 1}/{state.program.duration_weeks} · 🔥{' '}
+            Week {state.program.current_week ?? 1}/{state.program.weeks_duration} · 🔥{' '}
             {streak.data ?? 0}
           </p>
         </div>
@@ -131,7 +131,7 @@ export default function Dashboard() {
           <CardContent className="p-6 space-y-3">
             <h2 className="text-xl font-bold">Your program is ready</h2>
             <p className="text-base">
-              {state.program.duration_weeks} weeks · {state.program.name}
+              {state.program.weeks_duration} weeks · {state.program.program_name}
             </p>
             <Button className="w-full min-h-12 text-base font-bold">Review program</Button>
           </CardContent>
@@ -140,9 +140,17 @@ export default function Dashboard() {
 
       {state.state === 'no_program' && (
         <Card>
-          <CardContent className="p-6 space-y-2">
-            <h2 className="text-xl font-bold">Building your program…</h2>
-            <p className="text-base">This usually takes about 30 seconds</p>
+          <CardContent className="p-6 space-y-3">
+            <h2 className="text-xl font-bold">Welcome 👋</h2>
+            <p className="text-base">
+              Let's build your personalized training program. Takes about 90 seconds.
+            </p>
+            <Button
+              className="w-full min-h-14 text-base font-bold"
+              onClick={() => navigate('/onboarding')}
+            >
+              Build my program ▶
+            </Button>
           </CardContent>
         </Card>
       )}

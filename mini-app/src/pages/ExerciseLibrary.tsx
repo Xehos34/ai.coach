@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLaunchParams } from '@telegram-apps/sdk-react';
+import { useUserId } from '@/lib/useUserId';
 import { useExerciseSearch } from '@/features/library/useExerciseSearch';
 import { ExerciseSearchInput } from '@/components/ExerciseSearchInput';
 import { ExerciseDetailSheet } from '@/components/ExerciseDetailSheet';
@@ -9,8 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function ExerciseLibrary() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const launchParams = useLaunchParams();
-  const userId = launchParams.initData?.user?.id?.toString() ?? '';
+  const userId = useUserId();
   const { data = [], isLoading, isError } = useExerciseSearch(query);
   const selected = data.find((e) => e.id === selectedId) ?? null;
 

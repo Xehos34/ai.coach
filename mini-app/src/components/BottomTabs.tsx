@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Dumbbell, History, Home } from 'lucide-react';
 
 const tabs = [
@@ -7,7 +7,12 @@ const tabs = [
   { to: '/history', label: 'History', icon: History },
 ];
 
+// Routes where the bottom nav is hidden (linear flows)
+const HIDDEN_ROUTES = ['/onboarding'];
+
 export function BottomTabs() {
+  const { pathname } = useLocation();
+  if (HIDDEN_ROUTES.some((r) => pathname.startsWith(r))) return null;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid h-14 max-w-screen-sm grid-cols-3">

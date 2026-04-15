@@ -1,11 +1,10 @@
-// Tests for pickExercises — whitelist narrowing, forbidden-pattern filter, LLM-per-session,
-// substitution fallback.
+// Tests for pickExercises (deterministic) — equipment filter, injury filter,
+// slot fill, no duplicates within session, pattern fallback.
 
 import { assertEquals, assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { normalizeProfile } from './01-normalize-profile.ts';
 import { selectStructure } from './02-select-structure.ts';
 import { pickExercises, type Exercise } from './03-pick-exercises.ts';
-import { mockTransport } from '../../_shared/llm/transport.ts';
 import type { NormalizedProfile } from '../../_shared/rubric/types.ts';
 
 function mkEx(overrides: Partial<Exercise>): Exercise {
@@ -22,32 +21,35 @@ function mkEx(overrides: Partial<Exercise>): Exercise {
   };
 }
 
+// A whitelist covering most movement_patterns used by the ul4 split.
 function bigWhitelist(): Exercise[] {
   const out: Exercise[] = [];
-  const patterns = ['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull',
-                    'knee_dominant', 'hinge', 'hip_thrust', 'shoulder_iso', 'bicep_iso',
-                    'tricep_iso', 'lateral_raise', 'rear_delt_iso', 'calf_raise', 'core',
-                    'incline_push', 'cable_fly', 'leg_press'];
-  const muscles = ['chest', 'back', 'quads', 'hamstrings', 'glutes', 'shoulders', 'biceps', 'triceps'] as const;
-  const equipOptions = [['barbell', 'bench'], ['dumbbells'], ['cable_machine'], ['bodyweight'], ['machine_only']];
-  for (let i = 0; i < 100; i++) {
-    out.push(mkEx({
-      id: `ex-${i}`,
-      name: `Exercise ${i}`,
-      muscle_primary: muscles[i % muscles.length],
-      movement_pattern: patterns[i % patterns.length],
-      equipment_required: equipOptions[i % equipOptions.length],
-      category: (i % 3 === 0 ? 'compound_primary' : i % 3 === 1 ? 'compound_secondary' : 'isolation'),
-      rank: 100 - i,
-    }));
-  }
-  // Add one forbidden-pattern exercise so forbidden-filter test has something to remove.
-  out.push(mkEx({
-    id: 'bad-ohp',
-    name: 'Barbell Behind the Neck Press',
-    movement_pattern: 'overhead_press_barbell',
-    equipment_required: ['barbell'],
-  }));
+  const specs: Array<Partial<Exercise>> = [
+    // Upper muscles
+    { id: 'bench',      name: 'Bench Press',      muscle_primary: 'chest',      movement_pattern: 'horizontal_push', category: 'compound_primary',   equipment_required: ['barbell', 'bench'], rank: 90 },
+    { id: 'incline',    name: 'Incline Press',     muscle_primary: 'chest',      movement_pattern: 'incline_push',    category: 'compound_secondary',  equipment_required: ['barbell', 'bench'], rank: 85 },
+    { id: 'fly',        name: 'Cable Fly',         muscle_primary: 'chest',      movement_pattern: 'cable_fly',       category: 'isolation',           equipment_required: ['cable_machine'],    rank: 60 },
+    { id: 'row',        name: 'Barbell Row',       muscle_primary: 'back',       movement_pattern: 'horizontal_pull', category: 'compound_primary',   equipment_required: ['barbell'],          rank: 90 },
+    { id: 'pullup',     name: 'Pull Up',           muscle_primary: 'back',       movement_pattern: 'vertical_pull',   category: 'compound_primary',   equipment_required: ['pull_up_bar'],      rank: 90 },
+    { id: 'rear-fly',   name: 'Rear Delt Fly',     muscle_primary: 'rear_delts', movement_pattern: 'rear_delt_iso',   category: 'isolation',           equipment_required: ['dumbbells'],        rank: 60 },
+    { id: 'ohp',        name: 'Overhead Press',    muscle_primary: 'shoulders',  movement_pattern: 'vertical_push',   category: 'compound_secondary', equipment_required: ['dumbbells'],        rank: 85 },
+    { id: 'lat-raise',  name: 'Lateral Raise',     muscle_primary: 'side_delts', movement_pattern: 'lateral_raise',   category: 'isolation',           equipment_required: ['dumbbells'],        rank: 70 },
+    { id: 'shoulder-io',name: 'Cable Lateral',     muscle_primary: 'side_delts', movement_pattern: 'shoulder_iso',    category: 'isolation',           equipment_required: ['cable_machine'],    rank: 65 },
+    { id: 'curl',       name: 'Barbell Curl',      muscle_primary: 'biceps',     movement_pattern: 'bicep_iso',       category: 'isolation',           equipment_required: ['barbell'],          rank: 70 },
+    { id: 'pushdown',   name: 'Tricep Pushdown',   muscle_primary: 'triceps',    movement_pattern: 'tricep_iso',      category: 'isolation',           equipment_required: ['cable_machine'],    rank: 70 },
+    { id: 'cg-bench',   name: 'CG Bench',          muscle_primary: 'triceps',    movement_pattern: 'close_grip_push', category: 'compound_secondary', equipment_required: ['barbell', 'bench'], rank: 80 },
+    // Lower muscles
+    { id: 'squat',      name: 'Back Squat',        muscle_primary: 'quads',      movement_pattern: 'knee_dominant',   category: 'compound_primary',   equipment_required: ['barbell'],          rank: 95 },
+    { id: 'rdl',        name: 'Romanian Deadlift', muscle_primary: 'hamstrings', movement_pattern: 'hinge',           category: 'compound_primary',   equipment_required: ['barbell'],          rank: 90 },
+    { id: 'thrust',     name: 'Hip Thrust',        muscle_primary: 'glutes',     movement_pattern: 'hip_thrust',      category: 'compound_secondary', equipment_required: ['barbell', 'bench'], rank: 88 },
+    { id: 'leg-press',  name: 'Leg Press',         muscle_primary: 'quads',      movement_pattern: 'leg_press',       category: 'compound_secondary', equipment_required: [],                  rank: 75 },
+    { id: 'leg-curl',   name: 'Leg Curl',          muscle_primary: 'hamstrings', movement_pattern: 'knee_flexion',    category: 'isolation',           equipment_required: ['cable_machine'],    rank: 68 },
+    { id: 'calf',       name: 'Calf Raise',        muscle_primary: 'calves',     movement_pattern: 'calf_raise',      category: 'isolation',           equipment_required: ['bodyweight'],       rank: 60 },
+    { id: 'plank',      name: 'Plank',             muscle_primary: 'core',       movement_pattern: 'core',            category: 'isolation',           equipment_required: ['bodyweight'],       rank: 55 },
+    // Machine-only (should be excluded when machine_only not in equipment_access)
+    { id: 'machine-fly',name: 'Machine Fly',       muscle_primary: 'chest',      movement_pattern: 'horizontal_push', category: 'compound_secondary', equipment_required: ['machine_only'],     rank: 50 },
+  ];
+  for (const s of specs) out.push(mkEx(s));
   return out;
 }
 
@@ -63,169 +65,139 @@ function profileBase(overrides: Record<string, unknown> = {}): NormalizedProfile
   });
 }
 
-function pickSlot(raw: string): { slots: Array<{ slot_index: number; exercise_id: string }> } {
-  return JSON.parse(raw);
-}
-
-Deno.test('pickExercises: whitelist narrowed by user equipment before LLM', () => {
+Deno.test('pickExercises: all exercise ids belong to narrowed whitelist', () => {
   const profile = profileBase();
   const structure = selectStructure(profile);
-  const whitelist = bigWhitelist();
-  const seenPrompts: string[] = [];
-  const transport = mockTransport({
-    onCall: (opts) => { seenPrompts.push(opts.prompt); },
-    canned: {
-      EASY: (opts) => {
-        // Extract first id from the prompt's candidates list and return it.
-        const match = opts.prompt.match(/- ([\w-]+) \(/);
-        const id = match ? match[1] : 'ex-0';
-        // Need enough slots — infer count from "Slots to fill: N"
-        const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-        return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: id })) };
-      },
-    },
-  });
+  const { program } = pickExercises(structure, profile, bigWhitelist());
+  const whitelistIds = new Set(bigWhitelist().map((e) => e.id));
+  for (const w of program.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        assert(whitelistIds.has(ex.exercise_id), `Unknown id: ${ex.exercise_id}`);
+      }
+    }
+  }
+});
 
-  return pickExercises(structure, profile, whitelist, transport).then(({ program }) => {
-    // Every exercise produced must be in equipment-available subset.
-    for (const w of program.weeks) {
-      for (const s of w.sessions) {
-        for (const ex of s.exercises) {
-          for (const eq of ex.equipment_required) {
-            if (eq === 'bodyweight') continue;
-            assert(profile.equipment_access.includes(eq), `Unexpected equipment: ${eq} in ${ex.exercise_name}`);
-          }
+Deno.test('pickExercises: equipment-restricted exercises excluded', () => {
+  const profile = profileBase(); // no machine_only
+  const structure = selectStructure(profile);
+  const { program } = pickExercises(structure, profile, bigWhitelist());
+  for (const w of program.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        assert(ex.exercise_id !== 'machine-fly', 'machine_only exercise should not be picked');
+        for (const eq of ex.equipment_required) {
+          if (eq === 'bodyweight') continue;
+          assert(profile.equipment_access.includes(eq), `Equipment not in profile: ${eq} for ${ex.exercise_name}`);
         }
       }
     }
-    // Ensure prompt never included the machine_only candidate.
-    for (const p of seenPrompts) {
-      assert(!p.includes('machine_only'), 'Prompt leaked machine_only equipment');
-    }
-  });
+  }
 });
 
-Deno.test('pickExercises: injury contraindication pre-filtered before LLM', async () => {
+Deno.test('pickExercises: injury-contraindicated exercises excluded', () => {
   const profile = profileBase({ injury_tags: ['lower_back_disc'] });
   const structure = selectStructure(profile);
-  const whitelist: Exercise[] = [
-    mkEx({ id: 'bad-gm', name: 'Good Morning', movement_pattern: 'hinge_heavy', muscle_primary: 'back' }),
-    mkEx({ id: 'bad-jc', name: 'Jefferson Curl', movement_pattern: 'loaded_spinal_flexion', muscle_primary: 'back' }),
-    mkEx({ id: 'ok-row', name: 'Barbell Row', movement_pattern: 'horizontal_pull', muscle_primary: 'back', category: 'compound_primary', equipment_required: ['barbell'] }),
-    mkEx({ id: 'ok-bench', name: 'Bench Press', movement_pattern: 'horizontal_push', muscle_primary: 'chest', equipment_required: ['barbell', 'bench'] }),
-    mkEx({ id: 'ok-squat', name: 'Back Squat', movement_pattern: 'knee_dominant', muscle_primary: 'quads', equipment_required: ['barbell'] }),
-    mkEx({ id: 'ok-curl', name: 'DB Curl', movement_pattern: 'bicep_iso', muscle_primary: 'biceps', category: 'isolation', equipment_required: ['dumbbells'] }),
+  // Add exercises that should be filtered by lower_back_disc contraindication.
+  const wl = [
+    ...bigWhitelist(),
+    mkEx({ id: 'good-morning', name: 'Good Morning', movement_pattern: 'hinge_heavy', muscle_primary: 'back' }),
+    mkEx({ id: 'jc', name: 'Jefferson Curl', movement_pattern: 'loaded_spinal_flexion', muscle_primary: 'back' }),
   ];
-
-  const promptsSeen: string[] = [];
-  const transport = mockTransport({
-    onCall: (opts) => { promptsSeen.push(opts.prompt); },
-    canned: {
-      EASY: (opts) => {
-        const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-        return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: 'ok-row' })) };
-      },
-    },
-  });
-
-  const { program } = await pickExercises(structure, profile, whitelist, transport);
-  for (const w of program.weeks) for (const s of w.sessions) for (const ex of s.exercises) {
-    assert(ex.exercise_id !== 'bad-gm', 'Good Morning should be filtered');
-    assert(ex.exercise_id !== 'bad-jc', 'Jefferson Curl should be filtered');
-  }
-  for (const p of promptsSeen) {
-    assert(!p.includes('bad-gm'), 'Prompt leaked forbidden exercise');
-    assert(!p.includes('bad-jc'), 'Prompt leaked forbidden exercise');
+  const { program } = pickExercises(structure, profile, wl);
+  for (const w of program.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        assert(ex.exercise_id !== 'good-morning', 'Good Morning should be filtered');
+        assert(ex.exercise_id !== 'jc', 'Jefferson Curl should be filtered');
+      }
+    }
   }
 });
 
-Deno.test('pickExercises: LLM called once per session', async () => {
+Deno.test('pickExercises: no duplicate exercise_ids within same session', () => {
+  const profile = profileBase();
+  const structure = selectStructure(profile);
+  const { program } = pickExercises(structure, profile, bigWhitelist());
+  for (const w of program.weeks) {
+    for (const s of w.sessions) {
+      const seen = new Set<string>();
+      for (const ex of s.exercises) {
+        assert(!seen.has(ex.exercise_id), `Duplicate: ${ex.exercise_id} in session ${s.session_number}`);
+        seen.add(ex.exercise_id);
+      }
+    }
+  }
+});
+
+Deno.test('pickExercises: no transport import — pure function signature', () => {
+  // pickExercises now takes (structure, profile, whitelist) — no transport arg.
+  const profile = profileBase();
+  const structure = selectStructure(profile);
+  const { program, caveats } = pickExercises(structure, profile, bigWhitelist());
+  assert(program.weeks.length > 0);
+  assert(Array.isArray(caveats));
+});
+
+Deno.test('pickExercises: fills all slots for standard ul4 profile', () => {
   const profile = profileBase({ training_frequency: 4 });
   const structure = selectStructure(profile);
-  const whitelist = bigWhitelist();
-  const transport = mockTransport({
-    EASY: (opts) => {
-      const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-      const idMatch = opts.prompt.match(/- ([\w-]+) \(/);
-      const id = idMatch ? idMatch[1] : 'ex-0';
-      return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: id })) };
-    },
-  });
-  await pickExercises(structure, profile, whitelist, transport);
-  assertEquals(transport.callCount(), 4);
+  const { program } = pickExercises(structure, profile, bigWhitelist());
+  const w1 = program.weeks[0];
+  assert(w1.sessions.length === 4, `Expected 4 sessions, got ${w1.sessions.length}`);
+  for (const s of w1.sessions) {
+    assert(s.exercises.length > 0, `Session ${s.session_number} has no exercises`);
+  }
 });
 
-Deno.test('pickExercises: substitution fallback when LLM returns bogus exercise_id', async () => {
+Deno.test('pickExercises: returns caveats when slot has no candidate', () => {
+  const profile = profileBase();
+  const structure = selectStructure(profile);
+  // Provide an empty whitelist — should produce caveats for all slots.
+  const { caveats } = pickExercises(structure, profile, []);
+  assert(caveats.length > 0, 'Should have caveats when no candidates available');
+});
+
+Deno.test('pickExercises: deterministic — same output on repeated calls', () => {
+  const profile = profileBase();
+  const structure = selectStructure(profile);
+  const wl = bigWhitelist();
+  const { program: p1 } = pickExercises(structure, profile, wl);
+  const { program: p2 } = pickExercises(structure, profile, wl);
+  // Compare exercise_id sequences for all sessions.
+  for (let si = 0; si < p1.weeks[0].sessions.length; si++) {
+    const s1 = p1.weeks[0].sessions[si];
+    const s2 = p2.weeks[0].sessions[si];
+    assertEquals(s1.exercises.map((e) => e.exercise_id), s2.exercises.map((e) => e.exercise_id));
+  }
+});
+
+Deno.test('pickExercises: higher-ranked exercise preferred over lower-ranked', () => {
   const profile = profileBase({ training_frequency: 2 });
   const structure = selectStructure(profile);
-  const whitelist = bigWhitelist();
-  const transport = mockTransport({
-    EASY: (opts) => {
-      const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-      // Return a bogus id for slot 0; valid for the rest.
-      const firstIdMatch = opts.prompt.match(/- ([\w-]+) \(/);
-      const validId = firstIdMatch ? firstIdMatch[1] : 'ex-0';
-      return {
-        slots: Array.from({ length: slotCount }, (_, i) => ({
-          slot_index: i,
-          exercise_id: i === 0 ? 'totally-fake-id-xyz' : validId,
-        })),
-      };
-    },
-  });
-  const { program, caveats } = await pickExercises(structure, profile, whitelist, transport);
-  const ids = new Set(whitelist.map((e) => e.id));
-  for (const w of program.weeks) for (const s of w.sessions) for (const ex of s.exercises) {
-    assert(ids.has(ex.exercise_id), `substituted id should be in whitelist: got ${ex.exercise_id}`);
-  }
-  assert(caveats.length > 0, 'caveats should mention substitution');
-  assert(caveats.some((c) => /substitut/i.test(c)));
-});
-
-Deno.test('pickExercises: every returned exercise id belongs to narrowed whitelist', async () => {
-  const profile = profileBase();
-  const structure = selectStructure(profile);
-  const whitelist = bigWhitelist();
-  const transport = mockTransport({
-    EASY: (opts) => {
-      const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-      const idMatch = opts.prompt.match(/- ([\w-]+) \(/);
-      const id = idMatch ? idMatch[1] : 'ex-0';
-      return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: id })) };
-    },
-  });
-  const { program } = await pickExercises(structure, profile, whitelist, transport);
-  const ids = new Set(whitelist.map((e) => e.id));
-  for (const w of program.weeks) for (const s of w.sessions) for (const ex of s.exercises) {
-    assert(ids.has(ex.exercise_id));
-  }
-});
-
-Deno.test('pickExercises: prompt contains session emphasis and movement patterns', async () => {
-  const profile = profileBase();
-  const structure = selectStructure(profile);
-  const whitelist = bigWhitelist();
-  const seen: string[] = [];
-  const transport = mockTransport({
-    onCall: (opts) => { seen.push(opts.prompt); },
-    canned: {
-      EASY: (opts) => {
-        const slotCount = Number(opts.prompt.match(/Slots to fill: (\d+)/)?.[1] ?? 1);
-        const idMatch = opts.prompt.match(/- ([\w-]+) \(/);
-        const id = idMatch ? idMatch[1] : 'ex-0';
-        return { slots: Array.from({ length: slotCount }, (_, i) => ({ slot_index: i, exercise_id: id })) };
-      },
-    },
-  });
-  await pickExercises(structure, profile, whitelist, transport);
-  assert(seen.length > 0);
-  for (const [i, p] of seen.entries()) {
-    const sess = structure.split[i];
-    // Session emphasis muscles should appear in the prompt.
-    for (const m of sess.muscle_emphasis) {
-      assert(p.includes(m), `prompt ${i} missing emphasis ${m}`);
+  // Provide ONLY two horizontal_push candidates with distinct ranks.
+  // The picker must choose the higher-ranked one (hi-bench, rank 90).
+  const wl: Exercise[] = [
+    mkEx({ id: 'hi-bench', name: 'Aaaa High Rank Bench', muscle_primary: 'chest', movement_pattern: 'horizontal_push', rank: 90, category: 'compound_primary', equipment_required: ['barbell', 'bench'] }),
+    mkEx({ id: 'lo-bench', name: 'Zzzz Low Rank Press', muscle_primary: 'chest', movement_pattern: 'horizontal_push', rank: 10, category: 'compound_primary', equipment_required: ['barbell', 'bench'] }),
+    mkEx({ id: 'pullup', name: 'Pull Up', muscle_primary: 'back', movement_pattern: 'vertical_pull', rank: 80, equipment_required: ['pull_up_bar'] }),
+    mkEx({ id: 'row', name: 'Row', muscle_primary: 'back', movement_pattern: 'horizontal_pull', rank: 80, equipment_required: ['barbell'] }),
+    mkEx({ id: 'squat', name: 'Squat', muscle_primary: 'quads', movement_pattern: 'knee_dominant', rank: 80, equipment_required: ['barbell'] }),
+    mkEx({ id: 'rdl', name: 'RDL', muscle_primary: 'hamstrings', movement_pattern: 'hinge', rank: 75, equipment_required: ['barbell'] }),
+    mkEx({ id: 'plank', name: 'Plank', muscle_primary: 'core', movement_pattern: 'core', rank: 50, category: 'isolation', equipment_required: ['bodyweight'] }),
+    mkEx({ id: 'ohp', name: 'OHP', muscle_primary: 'shoulders', movement_pattern: 'vertical_push', rank: 80, category: 'compound_secondary', equipment_required: ['dumbbells'] }),
+  ];
+  const { program } = pickExercises(structure, profile, wl);
+  // Verify: wherever horizontal_push is assigned, hi-bench should be chosen (higher rank).
+  for (const w of program.weeks) {
+    for (const s of w.sessions) {
+      for (const ex of s.exercises) {
+        if (ex.movement_pattern === 'horizontal_push') {
+          assert(ex.exercise_id !== 'lo-bench',
+            `lo-bench (rank 10) should not be picked when hi-bench (rank 90) is available`);
+        }
+      }
     }
-    // At least one movement pattern should appear.
-    assert(sess.movement_patterns.some((mp) => p.includes(mp)), `prompt ${i} missing movement pattern`);
   }
 });

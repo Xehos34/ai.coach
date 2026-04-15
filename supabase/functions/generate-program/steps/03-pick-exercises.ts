@@ -1,7 +1,16 @@
-// Step 3: pick exercises per session.
-// - Pre-filters whitelist by equipment availability + injury contraindications (pure).
-// - Calls LLM (EASY tier) once per session with narrowed candidate list.
-// - Validates LLM output; substitutes highest-ranked alternative for any bogus id.
+// Step 3: pick exercises per session — fully deterministic, no LLM.
+//
+// For each session template (from split-selection):
+//   For each movement_pattern in template order:
+//     1. Filter whitelist by equipment + injury contraindications (same as before)
+//     2. Filter to exercises matching the pattern AND the session's emphasis muscles
+//     3. If exact pattern+muscle filter is empty, fall back to pattern-only filter
+//     4. If still empty, widen to pattern-family prefix match
+//     5. Last resort: any unused exercise from the narrowed pool
+//     6. Rank by rank desc, compound-first, then alphabetically for determinism
+//     7. Pick the top-ranked exercise not already used in this session
+//
+// No dedup caveats needed — the algorithm cannot pick duplicates.
 
 import type {
   NormalizedProfile, GeneratedProgram, ProgramExercise, ProgramSession, ProgramWeek,
@@ -9,10 +18,8 @@ import type {
 } from '../../_shared/rubric/types.ts';
 import { contraindicationFor } from '../../_shared/tables/contraindications.ts';
 import type { StructureDecision } from './02-select-structure.ts';
-import type { Transport } from '../../_shared/llm/transport.ts';
-import { extractJson } from '../../_shared/llm/transport.ts';
 
-// DB exercise row shape. Keep minimal — only what the picker needs.
+// DB exercise row shape.
 export interface Exercise {
   id: string;
   name: string;
@@ -24,12 +31,14 @@ export interface Exercise {
   rank?: number; // higher = better (hybrid search score or RP priority). Defaults to 0.
 }
 
-interface PickSlotsResponse {
-  slots: Array<{ slot_index: number; exercise_id: string }>;
-}
+// Category sort order: compounds before isolations.
+const CAT_ORDER: Record<ExerciseCategory, number> = {
+  compound_primary: 0,
+  compound_secondary: 1,
+  isolation: 2,
+};
 
-const MAX_CANDIDATES_PER_SLOT = 30;
-
+// Filter whitelist by user equipment and injury contraindications.
 function narrowWhitelist(whitelist: Exercise[], profile: NormalizedProfile): Exercise[] {
   const avail = new Set(profile.equipment_access);
   const contras = profile.injury_tags.map(contraindicationFor).filter((c): c is NonNullable<typeof c> => !!c);
@@ -53,127 +62,87 @@ function narrowWhitelist(whitelist: Exercise[], profile: NormalizedProfile): Exe
   });
 }
 
-// Given a session's movement patterns + emphasis muscles, return a ranked candidate list.
-function candidatesForSession(
-  narrowed: Exercise[],
-  patterns: string[],
-  emphasis: string[],
-): Exercise[] {
-  const patternSet = new Set(patterns);
-  const emphasisSet = new Set(emphasis);
-  // Score: +10 if pattern matches, +5 if primary muscle matches emphasis, + rank.
-  const scored = narrowed.map((ex) => {
-    let score = ex.rank ?? 0;
-    if (patternSet.has(ex.movement_pattern)) score += 10;
-    if (emphasisSet.has(ex.muscle_primary)) score += 5;
-    return { ex, score };
+// Sort candidates deterministically: rank desc, compound-first, then alphabetically.
+function sortCandidates(candidates: Exercise[]): Exercise[] {
+  return candidates.slice().sort((a, b) => {
+    // Higher rank first.
+    const rankDiff = (b.rank ?? 0) - (a.rank ?? 0);
+    if (rankDiff !== 0) return rankDiff;
+    // Compound before isolation.
+    const catDiff = CAT_ORDER[a.category] - CAT_ORDER[b.category];
+    if (catDiff !== 0) return catDiff;
+    // Alphabetically for full determinism.
+    return a.name.localeCompare(b.name);
   });
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, MAX_CANDIDATES_PER_SLOT).map((s) => s.ex);
 }
 
-function buildPrompt(
-  sessionIndex: number,
-  sessionName: string,
-  emphasis: string[],
-  patterns: string[],
-  candidates: Exercise[],
-  slotsNeeded: number,
-  profile: NormalizedProfile,
-): string {
-  const injuries = profile.injury_tags.length === 0 ? 'none' : profile.injury_tags.join(', ');
-  const candidateLines = candidates.map((c) =>
-    `- ${c.id} (${c.name}) — ${c.muscle_primary}, ${c.movement_pattern}, ${c.category}, equipment: ${c.equipment_required.join('+')}`,
-  ).join('\n');
-  return [
-    `Pick exercises for session ${sessionIndex + 1}: ${sessionName}.`,
-    `User: ${profile.experience} lifter, goal=${profile.primary_goal}, injuries=${injuries}.`,
-    `Emphasis muscles: ${emphasis.join(', ')}`,
-    `Target movement patterns (in order): ${patterns.join(', ')}`,
-    `Slots to fill: ${slotsNeeded}`,
-    ``,
-    `Candidates (id name muscle pattern category equipment):`,
-    candidateLines,
-    ``,
-    `Return JSON {"slots":[{"slot_index":0,"exercise_id":"..."},...]} with exactly ${slotsNeeded} slots.`,
-    `slot_index i MUST correspond to movement_pattern position i in the target list.`,
-    `Pick only exercise_ids from the candidates list above.`,
-  ].join('\n');
+// Pick the top-ranked exercise for a slot, not already used in this session.
+function pickForSlot(
+  narrowed: Exercise[],
+  desiredPattern: string,
+  emphasisSet: Set<string>,
+  usedInSession: Set<string>,
+): Exercise | undefined {
+  // Pass 1: pattern match AND emphasis muscle match.
+  const pass1 = sortCandidates(
+    narrowed.filter((ex) =>
+      ex.movement_pattern === desiredPattern &&
+      (emphasisSet.has(ex.muscle_primary) || (ex.muscle_secondary ?? []).some((m) => emphasisSet.has(m))) &&
+      !usedInSession.has(ex.id)
+    )
+  );
+  if (pass1.length > 0) return pass1[0];
+
+  // Pass 2: pattern match only (relax emphasis).
+  const pass2 = sortCandidates(
+    narrowed.filter((ex) =>
+      ex.movement_pattern === desiredPattern &&
+      !usedInSession.has(ex.id)
+    )
+  );
+  if (pass2.length > 0) return pass2[0];
+
+  // Pass 3: widen to pattern-family by first word (e.g. vertical_push → any vertical_*).
+  const patternPrefix = desiredPattern.split('_')[0];
+  const pass3 = sortCandidates(
+    narrowed.filter((ex) =>
+      ex.movement_pattern.startsWith(patternPrefix) &&
+      !usedInSession.has(ex.id)
+    )
+  );
+  if (pass3.length > 0) return pass3[0];
+
+  // Pass 4: any unused exercise from the narrowed pool.
+  const pass4 = sortCandidates(narrowed.filter((ex) => !usedInSession.has(ex.id)));
+  return pass4[0];
 }
 
-export async function pickExercises(
+export function pickExercises(
   structure: StructureDecision,
   profile: NormalizedProfile,
   whitelist: Exercise[],
-  transport: Transport,
-): Promise<{ program: GeneratedProgram; caveats: string[] }> {
+): { program: GeneratedProgram; caveats: string[] } {
   const caveats: string[] = [];
   const narrowed = narrowWhitelist(whitelist, profile);
-  const narrowedById = new Map(narrowed.map((e) => [e.id, e]));
 
   const sessions: ProgramSession[] = [];
 
   for (let i = 0; i < structure.split.length; i++) {
     const tmpl = structure.split[i];
     const patterns = tmpl.movement_patterns;
-    const slotsNeeded = patterns.length;
-    const candidates = candidatesForSession(narrowed, patterns, tmpl.muscle_emphasis);
-
-    let picks: Array<{ slot_index: number; exercise_id: string }> = [];
-    if (candidates.length === 0) {
-      // No viable candidates — skip LLM, fill with empty slots (repair/rerun will catch).
-      caveats.push(`Session ${i + 1} (${tmpl.name}): no viable candidates after narrowing`);
-    } else {
-      try {
-        const result = await transport<PickSlotsResponse>(
-          {
-            prompt: buildPrompt(i, tmpl.name, tmpl.muscle_emphasis, patterns, candidates, slotsNeeded, profile),
-            tier: 'EASY',
-            temperature: 0,
-            maxTokens: 1500,
-          },
-          (raw) => extractJson<PickSlotsResponse>(raw),
-        );
-        picks = result.parsed.slots ?? [];
-      } catch (err) {
-        caveats.push(`Session ${i + 1} transport failed: ${(err as Error).message}; falling back to top candidates`);
-      }
-    }
-
-    const candidateIds = new Set(candidates.map((c) => c.id));
-    const exercises: ProgramExercise[] = [];
+    const emphasisSet = new Set<string>(tmpl.muscle_emphasis);
     const usedInSession = new Set<string>();
+    const exercises: ProgramExercise[] = [];
 
-    // Given a desired pattern, return the highest-ranked candidate not yet used this session.
-    const freshAlt = (desiredPattern: string): Exercise | undefined => {
-      return candidates.find((c) => c.movement_pattern === desiredPattern && !usedInSession.has(c.id))
-        ?? candidates.find((c) => !usedInSession.has(c.id));
-    };
-
-    for (let slot = 0; slot < slotsNeeded; slot++) {
+    for (let slot = 0; slot < patterns.length; slot++) {
       const desiredPattern = patterns[slot];
-      let pickEntry = picks.find((p) => p.slot_index === slot);
-      let chosen: Exercise | undefined;
+      const chosen = pickForSlot(narrowed, desiredPattern, emphasisSet, usedInSession);
 
-      if (pickEntry) {
-        const id = pickEntry.exercise_id;
-        if (narrowedById.has(id) && candidateIds.has(id) && !usedInSession.has(id)) {
-          chosen = narrowedById.get(id)!;
-        } else {
-          // Substitution fallback — skip duplicates, prefer pattern match.
-          const alt = freshAlt(desiredPattern);
-          if (alt) {
-            chosen = alt;
-            const reason = usedInSession.has(id) ? 'duplicate' : 'not in whitelist';
-            caveats.push(`Session ${i + 1} slot ${slot}: substituted ${id} → ${alt.id} (${reason})`);
-          }
-        }
-      } else {
-        const alt = freshAlt(desiredPattern);
-        if (alt) chosen = alt;
+      if (!chosen) {
+        caveats.push(`Session ${i + 1} slot ${slot} (${desiredPattern}): no viable candidate after narrowing`);
+        continue;
       }
 
-      if (!chosen) continue; // no viable candidate; skip
       usedInSession.add(chosen.id);
 
       exercises.push({
@@ -184,6 +153,7 @@ export async function pickExercises(
         equipment_required: chosen.equipment_required.slice(),
         category: chosen.category,
         movement_pattern: chosen.movement_pattern,
+        // Placeholder values — step 4 overwrites these.
         sets: 3,
         reps_low: 8,
         reps_high: 12,
@@ -200,7 +170,7 @@ export async function pickExercises(
     });
   }
 
-  // Build week 1 only at this stage — step 4 expands to full mesocycle.
+  // Build week 1 only — step 4 expands to full mesocycle.
   const weeks: ProgramWeek[] = [{
     week_number: 1,
     is_deload: false,

@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import defaultTheme from 'tailwindcss/defaultTheme';
 
 export default {
   darkMode: 'class',
@@ -6,6 +7,7 @@ export default {
   theme: {
     extend: {
       colors: {
+        // shadcn-compat (resolve via aliases set in globals.css)
         background: 'var(--background)',
         foreground: 'var(--foreground)',
         card: { DEFAULT: 'var(--card)', foreground: 'var(--card-foreground)' },
@@ -16,9 +18,36 @@ export default {
         border: 'var(--border)',
         input: 'var(--input)',
         ring: 'var(--ring)',
+
+        // gym-notebook v2 semantic tokens
+        bg: 'var(--bg)',
+        raised: 'var(--raised)',
+        elevated: 'var(--elevated)',
+        stroke: {
+          DEFAULT: 'var(--stroke)',
+          light: 'var(--stroke-light)',
+        },
+        teal: {
+          DEFAULT: 'var(--teal)',
+          muted: 'var(--teal-muted)',
+          soft: 'var(--teal-soft)',
+        },
+        orange: {
+          DEFAULT: 'var(--orange)',
+          muted: 'var(--orange-muted)',
+        },
+        red: {
+          DEFAULT: 'var(--red)',
+          muted: 'var(--red-muted)',
+        },
+        t1: 'var(--t1)',
+        t2: 'var(--t2)',
+        t3: 'var(--t3)',
+        t4: 'var(--t4)',
       },
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'sans-serif'],
+        sans: ['"DM Sans"', ...defaultTheme.fontFamily.sans],
+        display: ['Bitter', 'Georgia', 'serif'],
       },
     },
   },

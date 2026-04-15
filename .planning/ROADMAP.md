@@ -91,10 +91,15 @@ Plans:
   3. `scripts/eval-program.ts` runs the full rubric locally against any program JSON in <2s, with dual transport (Claude Agent SDK for dev / OpenRouter for prod)
   4. `deno test` for the Edge Function passes without hitting any live service (mocked LLM + DB)
   5. Pablo's onboarding webhook is flipped from n8n (`7kolITvyVvrTN9UO`) to the Edge Function, generates a program end-to-end, and a session is playable in the existing workout-loop UI
-**Plans**: 1 (to start — streams A–E may fan out into further plans as work proceeds)
+**Plans**: 6 (streams A–E complete; 04-06 is the deterministic rewrite pivot)
 
 Plans:
-- [x] 04-01-PLAN.md — Streams A (rubric/eval harness), B (deterministic tables), C (golden profiles), D (Edge Function pipeline), E (integration) — see `phases/04-quality-pipeline/04-01-PLAN.md` for detailed task list and current Stream A/B partial implementation status
+- [x] 04-01-PLAN.md — Streams A (rubric/eval harness), B (deterministic tables), C (golden profiles), D (Edge Function pipeline), E (integration)
+- [x] 04-02-PLAN.md — Rubric + eval harness (Stream A)
+- [x] 04-03-PLAN.md — Golden profiles + trainer review cases (Stream C)
+- [x] 04-04-PLAN.md — Edge Function pipeline with LLM picker + 22-gate rubric + repair loop (Stream D)
+- [x] 04-05-PLAN.md — n8n router cutover to Edge Function (Stream E)
+- [ ] 04-06-PLAN.md — Deterministic rewrite: rip out LLM picker + clamp + repair, replace with lookup tables; shrink rubric to smoke test
 
 ### Phase 5: Nutrition, Progress, and Intelligence
 **Goal**: The daily feedback loop is complete — user can track meals, see macro progress, review weight and strength trends, receive weekly AI check-ins, and be reminded by automated n8n workflows
@@ -118,5 +123,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 1. Foundation | 6/6 | Complete    | 2026-03-20 |
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
 | 3. Mini App + Workout Loop | 7/8 | Executing   | - |
-| 4. Quality-First Program Generation Pipeline | 0/1+ | Planning (Stream A+B partial) | - |
+| 4. Quality-First Program Generation Pipeline | 5/6 | Executing (04-06 pivot: deterministic rewrite) | - |
 | 5. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

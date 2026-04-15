@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.next/
+.turbo/
+
+# Test output
+mini-app/test-results/
+mini-app/playwright-report/
+coverage/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editor / tool directories
+.vscode/
+.idea/
+.claude/
+.codex/
+.opencode/
+
+# Local Supabase
+.tmp-supabase/
+supabase/.temp/
+
+# Scratch / debug artifacts
+tmp/
+nul
+wf*.json
+ex2025*.json
+
+# Planning frameworks (local brainstorming, not canonical)
+.planning/QUALITY-FRAMEWORK.md
+.planning/ULTRATHINK-FRAMEWORK.md
+
+# OS
+.DS_Store
+Thumbs.db
+*.log

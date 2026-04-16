@@ -355,13 +355,7 @@ export function ExerciseCardV2({
             </div>
           ))}
 
-          {/* Add set button */}
-          <button
-            type="button"
-            className="w-full border border-dashed border-stroke bg-transparent text-t4 text-[11px] rounded-md py-1.5 mt-2"
-          >
-            + Add set
-          </button>
+          {/* Add-set button removed: trainee follows the program plan; can only tick existing sets, not add new ones. */}
         </div>
       )}
     </div>

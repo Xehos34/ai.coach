@@ -10,11 +10,13 @@ import { useUserId } from '@/lib/useUserId';
 import { useSession } from '@/features/session/useSession';
 import { useLogSet } from '@/features/session/useLogSet';
 import { useRestTimer } from '@/features/session/useRestTimer';
-import { useAutoProgression } from '@/features/session/useAutoProgression';
 import { useFinishSession } from '@/features/session/useFinishSession';
-import { ExerciseCard } from '@/components/ExerciseCard';
-import { RestTimerSheet } from '@/components/RestTimerSheet';
+import { useSessionUiStore } from '@/features/session/sessionStore';
+import { getRestSeconds } from '@/features/session/restTierLookup';
 import { FinishWorkoutDialog } from '@/components/FinishWorkoutDialog';
+import { TabBar } from '@/components/ActiveWorkout/TabBar';
+import { LogTab } from '@/components/ActiveWorkout/LogTab';
+import { TimerTab } from '@/components/ActiveWorkout/TimerTab';
 
 export default function ActiveWorkout() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -26,8 +28,14 @@ export default function ActiveWorkout() {
   const finishSession = useFinishSession();
   const rest = useRestTimer(userId);
 
-  const [exerciseIdx, setExerciseIdx] = useState(0);
+  const activeTab = useSessionUiStore((s) => s.activeTab);
+  const setActiveTab = useSessionUiStore((s) => s.setActiveTab);
+
   const [showFinishDialog, setShowFinishDialog] = useState(false);
+  const [timerPaused, setTimerPaused] = useState(false);
+
+  // Track totalSeconds for the timer preset highlighting
+  const [timerTotalSeconds, setTimerTotalSeconds] = useState(120);
 
   // WKCO protection: block Telegram from closing on vertical swipe
   useEffect(() => {
@@ -39,9 +47,9 @@ export default function ActiveWorkout() {
         enableVerticalSwipes();
       }
     };
-  }, []); // empty deps — intentional, only run on mount/unmount
+  }, []);
 
-  // Realtime: coach swap detection (RESEARCH Pitfall 7)
+  // Realtime: coach swap detection
   useEffect(() => {
     if (!sessionId) return;
     const channel = supabase
@@ -74,139 +82,213 @@ export default function ActiveWorkout() {
     return () => clearInterval(id);
   }, []);
 
-  // Derive current exercise safely (may be undefined while loading)
-  const currentExercise = session?.workout_exercises?.[exerciseIdx];
-
-  // All hooks must be called unconditionally (Rules of Hooks)
-  const { data: progression } = useAutoProgression(
-    userId,
-    currentExercise?.exercise?.id ?? '',
-    Number(currentExercise?.target_weight_kg ?? 0)
-  );
-
-  const [weight, setWeight] = useState<number>(0);
-  const [reps, setReps] = useState<number>(8);
-
-  // Sync weight/reps when session data or progression arrives
-  useEffect(() => {
-    if (progression?.recommended_kg != null) {
-      setWeight(Number(progression.recommended_kg));
-    } else if (currentExercise?.target_weight_kg != null) {
-      setWeight(Number(currentExercise.target_weight_kg));
-    }
-  }, [progression?.recommended_kg, currentExercise?.target_weight_kg]);
-
-  useEffect(() => {
-    if (currentExercise?.target_reps_min != null) {
-      setReps(currentExercise.target_reps_min);
-    }
-  }, [currentExercise?.target_reps_min]);
-
-  if (isLoading || !session || !currentExercise) {
-    return <div className="p-4 text-lg text-t2">Loading session…</div>;
+  if (isLoading || !session) {
+    return <div className="p-4 text-lg text-t2">Loading session...</div>;
   }
 
-  const setsLogged = currentExercise.workout_sets.filter(
-    (s: Record<string, unknown>) => s.completed && !s.skipped
-  );
-  const nextSetNumber = setsLogged.length + 1;
-
   const elapsedMin = session.started_at
-    ? Math.floor((nowMs - new Date(session.started_at).getTime()) / 60_000)
+    ? Math.floor((nowMs - new Date(session.started_at as string).getTime()) / 60_000)
     : 0;
   const elapsedSec = session.started_at
-    ? Math.floor(((nowMs - new Date(session.started_at).getTime()) / 1000) % 60)
+    ? Math.floor(
+        ((nowMs - new Date(session.started_at as string).getTime()) / 1000) % 60
+      )
     : 0;
 
-  const handleLogSet = (rpe: number) => {
+  // Progress computation
+  const doneSets = (session.workout_exercises as Array<{ workout_sets: Array<{ completed: boolean }> }>).reduce(
+    (acc, we) =>
+      acc + we.workout_sets.filter((s) => s.completed).length,
+    0
+  );
+  const totalSets = (session.workout_exercises as Array<{ target_sets: number; workout_sets: Array<unknown> }>).reduce(
+    (acc, we) => acc + Math.max(we.target_sets, we.workout_sets.length),
+    0
+  );
+  const progressPct = totalSets > 0 ? (doneSets / totalSets) * 100 : 0;
+
+  // Session name from program name or fallback
+  const sessionName = (session.name as string) || (session.session_name as string) || 'Workout';
+
+  // Find next set info for the timer preview
+  const findNextSet = () => {
+    for (const we of session.workout_exercises as Array<{
+      exercise: { name: string };
+      workout_sets: Array<{ completed: boolean; skipped: boolean }>;
+      target_sets: number;
+      target_reps_min: number | null;
+      target_weight_kg: number | null;
+    }>) {
+      const doneCount = we.workout_sets.filter((s) => s.completed && !s.skipped).length;
+      if (doneCount < we.target_sets) {
+        return {
+          name: we.exercise.name,
+          setNumber: doneCount + 1,
+          targetReps: we.target_reps_min ?? 8,
+          targetWeight: we.target_weight_kg ?? 0,
+        };
+      }
+    }
+    return {
+      name: 'Done!',
+      setNumber: 0,
+      targetReps: 0,
+      targetWeight: 0,
+    };
+  };
+  const nextSet = findNextSet();
+
+  const handleLogSet = (params: {
+    sessionId: string;
+    workoutExerciseId: string;
+    userId: string;
+    setNumber: number;
+    weightKg: number;
+    reps: number;
+    rpe: number;
+    restSeconds: number;
+  }) => {
     if (hapticFeedback.impactOccurred.isAvailable()) {
       hapticFeedback.impactOccurred('medium');
     }
-    logSet.mutate(
-      {
-        sessionId: sessionId!,
-        workoutExerciseId: currentExercise.id,
-        userId,
-        setNumber: nextSetNumber,
-        weightKg: weight,
-        reps,
-        rpe,
-        restSeconds: currentExercise.rest_seconds ?? 90,
-      },
-      {
-        onSuccess: () => {
-          // Advance to next exercise when all planned sets done
-          if (
-            nextSetNumber >= currentExercise.target_sets &&
-            exerciseIdx < session.workout_exercises.length - 1
-          ) {
-            setExerciseIdx(exerciseIdx + 1);
-          }
-        },
-      }
-    );
+
+    // Find the exercise to determine science-based rest duration
+    const we = (session.workout_exercises as Array<{
+      id: string;
+      exercise: {
+        category?: string;
+        movement_pattern?: string | null;
+        muscle_group_primary: string;
+        equipment_required?: string[] | null;
+      };
+    }>).find((e) => e.id === params.workoutExerciseId);
+
+    const restSec = we
+      ? getRestSeconds(we.exercise)
+      : params.restSeconds;
+
+    logSet.mutate({
+      ...params,
+      restSeconds: restSec,
+    });
   };
 
-  const totalSets = session.workout_exercises.reduce(
-    (acc: number, we: Record<string, unknown>) =>
-      acc +
-      (we.workout_sets as Record<string, unknown>[]).filter(
-        (s) => s.completed
-      ).length,
-    0
-  );
+  const handleRestStart = (seconds: number) => {
+    setTimerTotalSeconds(seconds);
+    setActiveTab('timer');
+  };
+
+  const handlePreset = (seconds: number) => {
+    setTimerTotalSeconds(seconds);
+    // The actual timer is managed by the DB rest_timers table via useRestTimer.
+    // Presets would extend/reset the timer.
+    if (rest.timer) {
+      rest.extend.mutate({
+        timerId: rest.timer.id,
+        seconds: seconds - rest.remainingSeconds,
+        currentExpiresAt: rest.timer.expires_at,
+      });
+    }
+  };
+
+  const handleSkipTimer = () => {
+    if (rest.timer) {
+      rest.skip.mutate(rest.timer.id);
+    }
+    setActiveTab('log');
+  };
 
   return (
     <div className="flex flex-col min-h-screen pb-20">
-      <header className="sticky top-0 z-10 bg-bg border-b border-stroke p-4 flex items-center justify-between">
-        <div className="text-lg font-bold text-t1">
-          Exercise <span className="font-display">{exerciseIdx + 1}</span> /{' '}
-          <span className="font-display">{session.workout_exercises.length}</span>
+      {/* Header */}
+      <header className="sticky top-0 z-10 bg-bg border-b border-stroke px-4 pt-3 pb-2.5">
+        <div className="flex justify-between items-center mb-2">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="text-t3"
+              aria-label="Back"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <div>
+              <h1 className="text-base font-bold font-display">{sessionName}</h1>
+              <span className="text-[11px] text-t3">
+                {elapsedMin}:{elapsedSec.toString().padStart(2, '0')} elapsed
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFinishDialog(true)}
+            className="bg-red-muted border border-red/20 rounded-lg px-3.5 py-1 text-[11px] font-semibold text-red"
+          >
+            Finish
+          </button>
         </div>
-        <div className="text-lg tabular-nums font-display text-t1">
-          {elapsedMin}:{elapsedSec.toString().padStart(2, '0')}
+
+        {/* Progress bar */}
+        <div className="flex items-center gap-2.5">
+          <div className="flex-1 h-[3px] bg-stroke rounded-full overflow-hidden">
+            <div
+              className="h-full bg-teal rounded-full transition-all duration-400 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <span className="text-[11px] text-t3 font-medium flex-shrink-0">
+            {doneSets}/{totalSets}
+          </span>
         </div>
       </header>
 
-      <main className="flex-1 p-4">
-        <ExerciseCard
-          exercise={currentExercise}
-          weight={weight}
-          reps={reps}
-          onWeightChange={setWeight}
-          onRepsChange={setReps}
-          onLogSet={handleLogSet}
-          disabled={logSet.isPending}
-        />
-      </main>
+      {/* Tab bar */}
+      <TabBar active={activeTab} onChange={setActiveTab} />
 
-      <footer className="fixed bottom-16 left-0 right-0 p-4 bg-bg border-t border-stroke">
-        <button
-          type="button"
-          onClick={() => setShowFinishDialog(true)}
-          className="w-full min-h-14 rounded-lg bg-teal text-[color:var(--primary-foreground)] text-xl font-bold"
-        >
-          Finish workout
-        </button>
-      </footer>
-
-      <RestTimerSheet
-        open={!!rest.timer}
-        remainingSeconds={rest.remainingSeconds}
-        onSkip={() => rest.timer && rest.skip.mutate(rest.timer.id)}
-        onExtend={() =>
-          rest.timer &&
-          rest.extend.mutate({
-            timerId: rest.timer.id,
-            seconds: 30,
-            currentExpiresAt: rest.timer.expires_at,
-          })
-        }
-      />
+      {/* Tab content - display:none pattern to preserve state */}
+      <div className="px-3.5 pt-3 pb-20">
+        <div style={{ display: activeTab === 'log' ? 'block' : 'none' }}>
+          <LogTab
+            session={session as { id: string; workout_exercises: never[] }}
+            userId={userId}
+            onLogSet={handleLogSet}
+            onRestStart={handleRestStart}
+          />
+        </div>
+        <div style={{ display: activeTab === 'timer' ? 'block' : 'none' }}>
+          <TimerTab
+            remainingSeconds={rest.remainingSeconds}
+            totalSeconds={timerTotalSeconds}
+            isRunning={!!rest.timer && !timerPaused}
+            onPreset={handlePreset}
+            onPause={() => setTimerPaused((p) => !p)}
+            onSkip={handleSkipTimer}
+            nextExerciseName={nextSet.name}
+            nextSetNumber={nextSet.setNumber}
+            nextTargetReps={nextSet.targetReps}
+            nextTargetWeight={nextSet.targetWeight}
+          />
+        </div>
+        <div style={{ display: activeTab === 'coach' ? 'block' : 'none' }}>
+          <div className="p-4 text-t3 text-sm">
+            Coach chat coming soon...
+          </div>
+        </div>
+      </div>
 
       <FinishWorkoutDialog
         open={showFinishDialog}
-        setCount={totalSets}
+        setCount={doneSets}
         elapsedMinutes={elapsedMin}
         onCancel={() => setShowFinishDialog(false)}
         onConfirm={() => {
@@ -217,7 +299,10 @@ export default function ActiveWorkout() {
               }
               if (result.new_prs_count > 0) {
                 navigate('/history', {
-                  state: { justFinished: sessionId, prs: result.new_pr_exercise_ids },
+                  state: {
+                    justFinished: sessionId,
+                    prs: result.new_pr_exercise_ids,
+                  },
                 });
               } else {
                 navigate('/history', { state: { justFinished: sessionId } });

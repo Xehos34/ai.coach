@@ -16,7 +16,6 @@ import { getRestSeconds } from '@/features/session/restTierLookup';
 import { FinishWorkoutDialog } from '@/components/FinishWorkoutDialog';
 import { TabBar } from '@/components/ActiveWorkout/TabBar';
 import { LogTab } from '@/components/ActiveWorkout/LogTab';
-import { TimerTab } from '@/components/ActiveWorkout/TimerTab';
 import { CoachTab } from '@/components/ActiveWorkout/CoachTab';
 
 export default function ActiveWorkout() {
@@ -193,7 +192,9 @@ export default function ActiveWorkout() {
 
   const handleRestStart = (seconds: number) => {
     setTimerTotalSeconds(seconds);
-    setActiveTab('timer');
+    // Timer tab removed (Gap 3c/4) — inline rest countdown handles this in ExerciseCardV2
+    // setActiveTab('timer') is now a no-op; keep seconds for future use
+    void seconds;
   };
 
   const handlePreset = (seconds: number) => {
@@ -283,20 +284,7 @@ export default function ActiveWorkout() {
             onRestStart={handleRestStart}
           />
         </div>
-        <div style={{ display: activeTab === 'timer' ? 'block' : 'none' }}>
-          <TimerTab
-            remainingSeconds={rest.remainingSeconds}
-            totalSeconds={timerTotalSeconds}
-            isRunning={!!rest.timer && !timerPaused}
-            onPreset={handlePreset}
-            onPause={() => setTimerPaused((p) => !p)}
-            onSkip={handleSkipTimer}
-            nextExerciseName={nextSet.name}
-            nextSetNumber={nextSet.setNumber}
-            nextTargetReps={nextSet.targetReps}
-            nextTargetWeight={nextSet.targetWeight}
-          />
-        </div>
+        {/* Timer tab removed (Gap 3c/4): rest countdown moved inline to ExerciseCardV2 */}
         <div style={{ display: activeTab === 'coach' ? 'block' : 'none' }}>
           <CoachTab
             sessionId={sessionId!}

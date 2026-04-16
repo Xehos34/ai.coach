@@ -23,9 +23,10 @@ export const useStepperStore = create<StepperState>((set) => ({
 
 /* ---------- Session UI state (tab toggle) ---------- */
 
+// FIX (Gap 3c/4): Timer tab removed — tab union is now 'log' | 'coach' only
 interface SessionUiState {
-  activeTab: 'log' | 'timer' | 'coach';
-  setActiveTab: (tab: 'log' | 'timer' | 'coach') => void;
+  activeTab: 'log' | 'coach';
+  setActiveTab: (tab: 'log' | 'coach') => void;
 }
 
 export const useSessionUiStore = create<SessionUiState>((set) => ({

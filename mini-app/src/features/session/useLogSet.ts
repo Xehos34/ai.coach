@@ -8,7 +8,9 @@ export interface LogSetInput {
   setNumber: number;
   weightKg: number;
   reps: number;
-  rpe: number;
+  /** @deprecated - passed through for API compatibility but NOT inserted into DB.
+   * RPE is set separately post-check via useUpdateSet to avoid the rpe=0 sentinel ambiguity (Gap 5). */
+  rpe?: number;
   restSeconds: number;
 }
 
@@ -16,6 +18,8 @@ export function useLogSet() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: LogSetInput) => {
+      // FIX (Gap 5): omit `rpe` from insert — RPE is set after check via useUpdateSet.
+      // Inserting rpe:0 caused NULL vs 0 ambiguity making the RPE gate unreliable.
       const { data: setRow, error: setErr } = await supabase
         .from('workout_sets')
         .insert({
@@ -24,7 +28,7 @@ export function useLogSet() {
           set_number: input.setNumber,
           weight_kg: input.weightKg,
           reps: input.reps,
-          rpe: input.rpe,
+          // rpe intentionally omitted — DB column defaults to NULL
           set_type: 'working',
           completed: true,
           skipped: false,
@@ -75,7 +79,7 @@ export function useLogSet() {
             set_number: input.setNumber,
             weight_kg: input.weightKg,
             reps: input.reps,
-            rpe: input.rpe,
+            rpe: null, // FIX (Gap 5): rpe is null on insert; set later via useUpdateSet
             set_type: 'working',
             completed: true,
             skipped: false,

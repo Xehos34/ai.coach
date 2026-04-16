@@ -162,8 +162,12 @@ export default function Dashboard() {
           <Button
             className="w-full min-h-14 text-base font-bold rounded-xl inline-flex items-center justify-center gap-2"
             onClick={async () => {
-              await startSession((state as { session: { id: string } }).session.id);
-              navigate(`/workout/${(state as { session: { id: string } }).session.id}`);
+              try {
+                await startSession((state as { session: { id: string } }).session.id);
+                navigate(`/workout/${(state as { session: { id: string } }).session.id}`);
+              } catch (err) {
+                console.error('Start session failed:', err);
+              }
             }}
           >
             Start Workout

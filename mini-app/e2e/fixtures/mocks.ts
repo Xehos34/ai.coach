@@ -100,7 +100,40 @@ export async function installMocks(page: Page) {
     });
   });
 
-  // Mock workout_sessions
+  // workout_sessions mock: see stateful version after workout_sets (needs loggedSets in scope)
+
+  // Mock workout_sets insert (set logging).
+  // GAP 7 FIX: After a POST, the session refetch (triggered by invalidateQueries) must
+  // return the updated session including the new set — otherwise optimistic data gets
+  // overwritten by the stale fixture on refetch.
+  const loggedSets: Record<string, unknown>[] = [];
+
+  await page.route('**/rest/v1/workout_sets**', async (route) => {
+    const method = route.request().method();
+    if (method === 'POST') {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      const newSet = { id: 'set-e2e-1', completed: true, skipped: false, rpe: null, set_number: 1, ...body };
+      loggedSets.push(newSet);
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify(newSet),
+      });
+      return;
+    }
+    if (method === 'PATCH') {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      // Update existing set (uncheck or RPE update)
+      if (loggedSets.length > 0) {
+        Object.assign(loggedSets[0], body);
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(loggedSets[0] ?? {}) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(loggedSets) });
+  });
+
+  // Override workout_sessions mock to return updated session after sets are logged
   await page.route('**/rest/v1/workout_sessions**', async (route) => {
     const url = route.request().url();
     const method = route.request().method();
@@ -126,7 +159,6 @@ export async function installMocks(page: Page) {
       });
       return;
     }
-    // Dashboard query uses select=...workout_exercises(count) + .maybeSingle()
     if (url.includes('workout_exercises%28count%29')) {
       const dashboardSession = {
         id: session.id,
@@ -143,35 +175,27 @@ export async function installMocks(page: Page) {
       });
       return;
     }
-    // Single session fetch by id (ActiveWorkout useSession)
     if (url.includes('id=eq.')) {
+      // Return updated session with logged sets merged in
+      const updatedSession = {
+        ...session,
+        workout_exercises: session.workout_exercises.map((we: Record<string, unknown>) => ({
+          ...we,
+          workout_sets: we.id === 'we-1' ? loggedSets : [],
+        })),
+      };
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(session),
+        body: JSON.stringify(updatedSession),
       });
       return;
     }
-    // Default: return today's session for dashboard
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify([session]),
     });
-  });
-
-  // Mock workout_sets insert (set logging)
-  await page.route('**/rest/v1/workout_sets**', async (route) => {
-    if (route.request().method() === 'POST') {
-      const body = route.request().postDataJSON();
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ id: 'set-e2e-1', completed: true, skipped: false, ...body }),
-      });
-      return;
-    }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
 
   // Mock rest_timers — track whether a timer has been created so GET returns

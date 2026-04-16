@@ -42,6 +42,7 @@ export function FinishWorkoutDialog({
           <button
             type="button"
             onClick={onConfirm}
+            data-testid="finish-dialog-confirm"
             className="min-h-12 px-4 rounded-lg bg-primary text-primary-foreground text-base font-bold"
           >
             Finish

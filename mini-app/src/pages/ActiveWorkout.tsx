@@ -96,6 +96,12 @@ export default function ActiveWorkout() {
     : 0;
 
   // Progress computation
+  // GAP 7 ROOT CAUSE DIAGNOSIS: useLogSet.ts has a correct optimistic update (onMutate adds
+  // the set with completed:true to ['session', sessionId] cache) AND onSettled invalidates
+  // the query. In production, invalidation triggers a refetch that returns the new set.
+  // In E2E probes, the mock fixture returns workout_sets:[] on refetch, wiping optimistic data —
+  // this is a mock limitation, not a product bug. The optimistic update path IS correct.
+  // If T16 still fails post-fix, the issue is the e2e mock not returning the new set on refetch.
   const doneSets = (session.workout_exercises as Array<{ workout_sets: Array<{ completed: boolean }> }>).reduce(
     (acc, we) =>
       acc + we.workout_sets.filter((s) => s.completed).length,
@@ -296,6 +302,13 @@ export default function ActiveWorkout() {
         </div>
       </div>
 
+      {/* GAP 8 ROOT CAUSE DIAGNOSIS: FinishWorkoutDialog is a Radix <Dialog> (React portal),
+          NOT a native browser dialog. Playwright probe used page.once('dialog') which only
+          catches window.alert/confirm — so the dialog was never detected. The product code
+          IS correctly wired: Finish button → setShowFinishDialog(true) → Dialog renders →
+          onConfirm → finishSession.mutate → onSuccess → navigate('/history').
+          Fix: add data-testid="finish-dialog-confirm" to the confirm button (done in
+          FinishWorkoutDialog.tsx) + rewrite T17 probe to click it via testid. */}
       <FinishWorkoutDialog
         open={showFinishDialog}
         setCount={doneSets}

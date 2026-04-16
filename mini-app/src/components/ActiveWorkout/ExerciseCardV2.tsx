@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Clock } from 'lucide-react';
+import { useState, useRef, useCallback } from 'react';
 import { SetInputRow } from './SetInputRow';
+import { useUpdateSet } from '@/features/session/useUpdateSet';
+import { useUncheckSet } from '@/features/session/useUncheckSet';
+import { getRestSeconds } from '@/features/session/restTierLookup';
 
 interface Exercise {
   id: string;
@@ -54,16 +55,35 @@ interface Props {
   onRestStart: (seconds: number) => void;
 }
 
+/** Inline debounce helper — 400ms delay for weight/reps PATCH calls */
+function useDebounced<T extends (...args: Parameters<T>) => void>(
+  fn: T,
+  delay: number
+): T {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  return useCallback(
+    (...args: Parameters<T>) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => fn(...args), delay);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fn, delay]
+  ) as T;
+}
+
 export function ExerciseCardV2({
   workoutExercise,
   isOpen,
   onToggle,
+  sessionId,
   onLogSet,
   recommendedKg,
   onRestStart,
 }: Props) {
-  const navigate = useNavigate();
   const { exercise, workout_sets: sets } = workoutExercise;
+
+  const updateSet = useUpdateSet();
+  const uncheckSet = useUncheckSet();
 
   const completedSets = sets.filter((s) => s.completed && !s.skipped);
   const doneCount = completedSets.length;
@@ -94,7 +114,7 @@ export function ExerciseCardV2({
 
     if (dbSet) {
       allSets.push({
-        // FIX (Gap 5): use stable key `set-row-${i}` so SetInputRow stays mounted
+        // FIX (Gap 5): stable key `set-row-${i}` so SetInputRow stays mounted
         // across the pre-log → post-log refetch (prevents showRpe state reset).
         key: `set-row-${i}`,
         weight: dbSet.weight_kg ?? recommendedKg ?? workoutExercise.target_weight_kg ?? lastCompletedWeight,
@@ -116,7 +136,7 @@ export function ExerciseCardV2({
     }
   }
 
-  // Local state for editing uncompleted set weights/reps
+  // Local state for editing uncompleted set weights/reps before they're logged
   const [localEdits, setLocalEdits] = useState<
     Record<string, { weight?: number; reps?: number }>
   >({});
@@ -133,25 +153,73 @@ export function ExerciseCardV2({
     }));
   };
 
+  // Debounced PATCH for already-logged set weight/reps changes
+  const debouncedUpdateWeight = useDebounced(
+    useCallback(
+      (setId: string, weight_kg: number) => {
+        updateSet.mutate({ setId, sessionId, patch: { weight_kg } });
+      },
+      [updateSet, sessionId]
+    ),
+    400
+  );
+
+  const debouncedUpdateReps = useDebounced(
+    useCallback(
+      (setId: string, reps: number) => {
+        updateSet.mutate({ setId, sessionId, patch: { reps } });
+      },
+      [updateSet, sessionId]
+    ),
+    400
+  );
+
   const handleCheck = (s: (typeof allSets)[0], index: number) => {
     if (s.isDone) return;
     const w = getWeight(s) ?? 0;
     const r = getReps(s) ?? 0;
-    // FIX (Gap 5): do NOT pass rpe — Task 2 strips rpe from the insert payload
+    // useLogSet strips rpe from the insert — rpe:0 is a placeholder kept for API shape
     onLogSet({
       workoutExerciseId: workoutExercise.id,
       setNumber: index + 1,
       weightKg: w,
       reps: r,
-      rpe: 0, // placeholder — useLogSet strips this before insert (see useLogSet.ts)
+      rpe: 0,
       restSeconds: workoutExercise.rest_seconds,
     });
   };
 
-  const handleRpeChange = (_rpe: number) => {
-    // RPE update handled separately via useUpdateSet in Task 3+
-    // Rest start is deferred to InlineRestCountdown in Task 6
-    onRestStart(workoutExercise.rest_seconds);
+  const handleRpeChange = (s: (typeof allSets)[0], rpeValue: number) => {
+    if (s.dbSetId) {
+      // Wire RPE update through useUpdateSet — POST-insert PATCH, never in the initial insert
+      updateSet.mutate({ setId: s.dbSetId, sessionId, patch: { rpe: rpeValue } });
+    }
+    onRestStart(getRestSeconds(exercise));
+  };
+
+  const handleUncheck = (s: (typeof allSets)[0]) => {
+    if (s.dbSetId) {
+      uncheckSet.mutate({ setId: s.dbSetId, sessionId });
+    }
+  };
+
+  const handleWeightChange = (s: (typeof allSets)[0], v: number) => {
+    if (s.dbSetId) {
+      // Logged set: update local immediately, debounce PATCH
+      updateLocal(s.key, 'weight', v);
+      debouncedUpdateWeight(s.dbSetId, v);
+    } else {
+      updateLocal(s.key, 'weight', v);
+    }
+  };
+
+  const handleRepsChange = (s: (typeof allSets)[0], v: number) => {
+    if (s.dbSetId) {
+      updateLocal(s.key, 'reps', v);
+      debouncedUpdateReps(s.dbSetId, v);
+    } else {
+      updateLocal(s.key, 'reps', v);
+    }
   };
 
   return (
@@ -188,18 +256,8 @@ export function ExerciseCardV2({
             >
               {exercise.name}
             </span>
-            {/* Exercise history link */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/exercises?highlight=${exercise.id}`);
-              }}
-              className="text-t4 hover:text-t2 transition-colors ml-1"
-              aria-label="Exercise history"
-            >
-              <Clock size={13} />
-            </button>
+            {/* TODO: repurpose clock icon for timed exercises (planks) when is_timed column is added.
+                Gap 4: Clock icon removed — UAT confirmed it was misused as a history link. */}
           </div>
           <span className="text-[11px] text-t4 mt-0.5 block">
             {doneCount}/{totalSets} sets
@@ -259,10 +317,11 @@ export function ExerciseCardV2({
                 (nextSetIdx >= 0 ? i === nextSetIdx : i === doneCount)
               }
               rpe={s.rpe}
-              onWeightChange={(v) => updateLocal(s.key, 'weight', v)}
-              onRepsChange={(v) => updateLocal(s.key, 'reps', v)}
+              onWeightChange={(v) => handleWeightChange(s, v)}
+              onRepsChange={(v) => handleRepsChange(s, v)}
               onCheck={() => handleCheck(s, i)}
-              onRpeChange={handleRpeChange}
+              onUncheck={() => handleUncheck(s)}
+              onRpeChange={(rpe) => handleRpeChange(s, rpe)}
             />
           ))}
 

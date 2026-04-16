@@ -124,10 +124,10 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **DASH-01**: Dashboard stat strip shows this-week workouts completed, total volume kg, and new PR count (from get_dashboard_summary). [Plans 05-02 + 05-05]
 - [x] **DASH-02**: 7 volume bars Mon-Sun with today highlighted; zero days dim; max-normalized heights. [Plans 05-02 + 05-05]
 - [x] **DASH-03**: 4-week by 7-day consistency dot grid; current week teal, prior weeks teal-soft, rest days on elevated surface. [Plans 05-02 + 05-05]
-- [ ] **DASH-04**: Personal Records list shows top-4 lifts by estimated 1RM with NEW chip for this-week PRs (deduped client-side from strength_benchmarks). [Plan 05-05]
-- [ ] **DASH-05**: Recent Workouts list shows the last 3 completed sessions with name, date, duration, exercise count, volume, and PR chip; tapping a card navigates to /session/:sessionId. [Plan 05-05]
+- [x] **DASH-04**: Personal Records list shows top-4 lifts by estimated 1RM with NEW chip for this-week PRs (deduped client-side from strength_benchmarks). [Plan 05-05]
+- [x] **DASH-05**: Recent Workouts list shows the last 3 completed sessions with name, date, duration, exercise count, volume, and PR chip; tapping a card navigates to /session/:sessionId. [Plan 05-05]
 - [x] **DASH-06**: Muscle Work widget renders a ranked horizontal bar list for the top-6 muscles worked in the last 7 days with session counts, backed by get_muscle_work_7d RPC using fixed volume attribution (primary muscle = 1.0, secondary muscles = 0.5 — inline, not tunable). Replaces the v1 recovery/silhouette idea. [Plans 05-02 + 05-05]
-- [ ] **DASH-07**: Finishing a workout invalidates all [dashboard] / [week] / [today] query keys so widgets refresh within one render cycle. [Plan 05-05]
+- [x] **DASH-07**: Finishing a workout invalidates all [dashboard] / [week] / [today] query keys so widgets refresh within one render cycle. [Plan 05-05]
 - [x] **VIS-01**: Gym-notebook v2 palette applied via :root CSS custom properties + Tailwind extend.colors; no hardcoded hex/rgb in migrated source. [Plan 05-03]
 - [x] **VIS-02**: DM Sans (UI) and Bitter (display/numeric) fonts load from Google Fonts on app boot; body uses DM Sans; .font-display utility targets numerics. [Plan 05-03]
 - [x] **VIS-03**: Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs render under the v2 palette without layout or behavior changes. BottomTabs is restyle-only: keep existing tab set (no rename to Log/Programs/Analytics/Coach), swap emoji for outline SVG icons, apply teal active accent. [Plan 05-03]
@@ -243,10 +243,10 @@ Deferred to future release. Tracked but not in current roadmap.
 | DASH-01 | Phase 5 | Complete |
 | DASH-02 | Phase 5 | Complete |
 | DASH-03 | Phase 5 | Complete |
-| DASH-04 | Phase 5 | Pending |
-| DASH-05 | Phase 5 | Pending |
+| DASH-04 | Phase 5 | Complete |
+| DASH-05 | Phase 5 | Complete |
 | DASH-06 | Phase 5 | Complete |
-| DASH-07 | Phase 5 | Pending |
+| DASH-07 | Phase 5 | Complete |
 | VIS-01 | Phase 5 | Complete |
 | VIS-02 | Phase 5 | Complete |
 | VIS-03 | Phase 5 | Complete |

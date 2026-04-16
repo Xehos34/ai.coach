@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Bot + Program Generation** - Telegram bot with onboarding, AI workout program generation, and operational infrastructure (completed 2026-03-21)
 - [ ] **Phase 3: Mini App + Workout Loop** - React Mini App with full daily workout session experience
 - [x] **Phase 4: Quality-First Program Generation Pipeline** - Replace monolithic n8n generator with deterministic Edge Function pipeline (4-gate smoke test post-04-06 pivot; only step-7 narration uses LLM)
-- [ ] **Phase 5: Generator Hygiene + Week Calendar + Dashboard v2** - Fix scheduled_date + duplicate-active bugs, add week calendar, build dashboard widgets (stats, volume bars, heatmap, PRs, recent workouts, muscle recovery map)
+- [x] **Phase 5: Generator Hygiene + Week Calendar + Dashboard v2** - Fix scheduled_date + duplicate-active bugs, add week calendar, build dashboard widgets (stats, volume bars, heatmap, PRs, recent workouts, muscle recovery map) (completed 2026-04-16)
 - [ ] **Phase 6: In-Session AI Coach** - Streaming coach chat inside Active Workout with full context (current session, history, program, profile, KB RAG), quick-action chips, set-row redesign
 - [ ] **Phase 7: Social / XP / Leaderboard** - Friend invite via Telegram deep-link, XP event table + rubric, friends-scope leaderboard widget, streak/XP header chrome
 - [ ] **Phase 8: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation (was Phase 5)
@@ -121,7 +121,7 @@ Plans:
 - [x] 05-02-PLAN.md — Dashboard SQL surface (get_dashboard_summary, get_muscle_work_7d, reschedule_session; migration 013)
 - [x] 05-03-PLAN.md — Theme tokens + DM Sans/Bitter font loading + migrate Phase 3 pages to v2 palette
 - [x] 05-04-PLAN.md — Week Calendar component + RescheduleSheet wired to reschedule_session
-- [ ] 05-05-PLAN.md — Dashboard v2 widgets (StatStrip, VolumeBars, MuscleWorkBars, ConsistencyHeatmap, PersonalRecordsList, RecentWorkoutsList)
+- [x] 05-05-PLAN.md — Dashboard v2 widgets (StatStrip, VolumeBars, MuscleWorkBars, ConsistencyHeatmap, PersonalRecordsList, RecentWorkoutsList)
 
 ### Phase 6: In-Session AI Coach
 **Goal**: During an active workout the user can ask the AI coach anything and get an answer grounded in full context — current session, last N sessions, program, profile, and the exercise knowledge base — streamed back in the Active Workout page.
@@ -169,7 +169,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
 | 3. Mini App + Workout Loop | 7/8 | Executing   | - |
 | 4. Quality-First Program Generation Pipeline | 6/6 | Complete (04-06 deterministic pivot) | 2026-04-15 |
-| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 3/5 | Executing | - |
+| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 5/5 | Complete | 2026-04-16 |
 | 6. In-Session AI Coach | 0/TBD | Not started | - |
 | 7. Social / XP / Leaderboard | 0/TBD | Not started | - |
 | 8. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

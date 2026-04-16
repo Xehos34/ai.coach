@@ -182,16 +182,26 @@ export function ExerciseCardV2({
     if (s.isDone) return;
     const w = getWeight(s) ?? 0;
     const r = getReps(s) ?? 0;
-    // useLogSet strips rpe from the insert — rpe:0 is a placeholder kept for API shape
-    onLogSet({
-      workoutExerciseId: workoutExercise.id,
-      setNumber: index + 1,
-      weightKg: w,
-      reps: r,
-      rpe: 0,
-      restSeconds: workoutExercise.rest_seconds,
-    });
-    // Start inline rest countdown for this set index
+    if (s.dbSetId) {
+      // Existing placeholder row (e.g. scaffolded by program generator) — flip completed via PATCH
+      // instead of INSERTing a duplicate set_number row.
+      updateSet.mutate({
+        setId: s.dbSetId,
+        sessionId,
+        patch: { completed: true, weight_kg: w, reps: r },
+      });
+    } else {
+      // No DB row yet — INSERT via useLogSet. Use s.setNumber (not index+1) so re-checks after
+      // an uncheck don't collide with the existing row's set_number.
+      onLogSet({
+        workoutExerciseId: workoutExercise.id,
+        setNumber: s.setNumber,
+        weightKg: w,
+        reps: r,
+        rpe: 0,
+        restSeconds: workoutExercise.rest_seconds,
+      });
+    }
     setActiveRestSetIdx(index);
   };
 

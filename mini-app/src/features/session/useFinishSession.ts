@@ -40,6 +40,9 @@ export function useFinishSession() {
       qc.invalidateQueries({ queryKey: ['session', sessionId] });
       qc.invalidateQueries({ queryKey: ['today'] });
       qc.invalidateQueries({ queryKey: ['history'] });
+      // DASH-07: refresh all dashboard widgets + week calendar after finishing workout
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: ['week'] });
     },
   });
 }

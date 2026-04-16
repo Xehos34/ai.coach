@@ -1,14 +1,23 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bed, Flame, Hand, Moon, Play, Sun } from 'lucide-react';
+import { Flame, Moon, Play, Settings, Sun } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/features/dashboard/useToday';
 import { useStreak } from '@/features/dashboard/useStreak';
+import { useDashboardSummary } from '@/features/dashboard/useDashboardSummary';
+import { useMuscleWork } from '@/features/dashboard/useMuscleWork';
+import { usePersonalRecords } from '@/features/dashboard/usePersonalRecords';
+import { useRecentWorkouts } from '@/features/dashboard/useRecentWorkouts';
 import { startSession } from '@/features/dashboard/startSession';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import WeekCalendar from '@/components/WeekCalendar';
+import StatStrip from '@/components/StatStrip';
+import VolumeBars from '@/components/VolumeBars';
+import MuscleWorkBars from '@/components/MuscleWorkBars';
+import ConsistencyHeatmap from '@/components/ConsistencyHeatmap';
+import PersonalRecordsList from '@/components/PersonalRecordsList';
+import RecentWorkoutsList from '@/components/RecentWorkoutsList';
 
 interface AuthUser {
   id: string;
@@ -22,36 +31,47 @@ const ICON_PROPS = {
   strokeLinejoin: 'round' as const,
 };
 
+/* ---------- Section wrapper ---------- */
+function Section({ label, right, children }: { label: string; right?: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-4">
+      <div className="flex justify-between items-baseline mb-2.5 px-0.5">
+        <span className="text-[11px] font-semibold text-t3 uppercase tracking-wider">{label}</span>
+        {right && <span className="text-[11px] text-t4">{right}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/* ---------- Widget card ---------- */
+function WidgetCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="bg-raised rounded-xl border border-stroke px-3.5 py-3">
+      {children}
+    </div>
+  );
+}
+
+/* ---------- Skeleton placeholder ---------- */
 function DashboardSkeleton() {
   return (
-    <div className="p-4 pt-8 space-y-6" aria-label="Loading dashboard">
-      <Skeleton className="h-9 w-32" />
-      <Card>
-        <CardContent className="p-6 space-y-4">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-5 w-20" />
-          <Skeleton className="h-14 w-full" />
-        </CardContent>
-      </Card>
+    <div className="p-4 pt-3 space-y-4" aria-label="Loading dashboard">
+      <Skeleton className="h-6 w-24" />
+      <Skeleton className="h-12 w-full rounded-xl" />
+      <Skeleton className="h-16 w-full" />
+      <div className="flex justify-between">
+        <Skeleton className="h-10 w-20" />
+        <Skeleton className="h-10 w-20" />
+        <Skeleton className="h-10 w-20" />
+      </div>
+      <Skeleton className="h-20 w-full rounded-xl" />
+      <Skeleton className="h-32 w-full rounded-xl" />
     </div>
   );
 }
 
-function ErrorBanner({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div className="p-4 pt-8 space-y-4">
-      <p className="text-base text-destructive">Something went wrong loading your dashboard.</p>
-      <Button variant="outline" onClick={onRetry}>Try again</Button>
-    </div>
-  );
-}
-
-function estimateMinutes(exerciseCount: number): number {
-  return Math.round(exerciseCount * 11); // ~11 min/exercise with warmups + rest
-}
-
+/* ---------- Main Dashboard ---------- */
 export default function Dashboard() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const navigate = useNavigate();
@@ -69,6 +89,10 @@ export default function Dashboard() {
 
   const today = useToday(user?.id);
   const streak = useStreak(user?.id);
+  const summary = useDashboardSummary(user?.id);
+  const muscleWork = useMuscleWork(user?.id);
+  const personalRecords = usePersonalRecords(user?.id);
+  const recentWorkouts = useRecentWorkouts(user?.id);
 
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains('dark'),
@@ -81,147 +105,180 @@ export default function Dashboard() {
   };
 
   if (today.isLoading || !user) return <DashboardSkeleton />;
-  if (today.isError) return <ErrorBanner onRetry={() => today.refetch()} />;
 
   const state = today.data!;
-  const greeting = user?.first_name ? `Hi ${user.first_name}` : 'Hi';
+  const streakWeeks = streak.data?.weeks ?? 0;
+  const program = 'session' in (state as Record<string, unknown>)
+    ? (state as { program: { current_week?: number; program_name?: string; weeks_duration?: number } }).program
+    : 'program' in (state as Record<string, unknown>)
+      ? (state as { program: { current_week?: number; program_name?: string; weeks_duration?: number } }).program
+      : null;
+
+  const weekLabel = program?.current_week ? `Week ${program.current_week}` : '';
+  const splitLabel = program?.program_name ?? '';
+  const subtitle = [weekLabel, splitLabel].filter(Boolean).join(' \u00b7 ');
 
   return (
-    <div className="p-4 pt-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold text-t1">{greeting}</h1>
-        <button
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="w-9 h-9 rounded-[10px] bg-raised border border-stroke grid place-items-center"
-        >
-          {isDark ? (
-            <Sun className="h-4 w-4 text-t3" {...ICON_PROPS} />
-          ) : (
-            <Moon className="h-4 w-4 text-t3" {...ICON_PROPS} />
-          )}
-        </button>
-      </div>
-
-      {(state.state === 'scheduled' || state.state === 'in_progress') && (
-        <Card>
-          <CardContent className="p-6 space-y-4">
-            <div className="text-xs uppercase tracking-wider text-t2">TODAY</div>
-            <h2 className="text-xl font-bold text-t1">
-              Day <span className="font-display">{state.session.day_number}</span>: {state.session.day_name}
-            </h2>
-            <p className="text-base text-t2">
-              <span className="font-display text-t1">{state.exerciseCount}</span> exercises
-            </p>
-            <p className="text-base text-t2">
-              ~<span className="font-display text-t1">{estimateMinutes(state.exerciseCount)}</span> min
-            </p>
-            <Button
-              className="w-full min-h-14 text-base font-bold inline-flex items-center justify-center gap-2"
-              onClick={async () => {
-                await startSession(state.session.id);
-                navigate(`/workout/${state.session.id}`);
-              }}
+    <div className="min-h-screen">
+      {/* ---- Header ---- */}
+      <header className="sticky top-0 z-10 bg-bg border-b border-stroke px-4 py-3">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-xl font-bold font-display tracking-tight text-t1">Training</h1>
+            {subtitle && <p className="text-xs text-t3 mt-0.5">{subtitle}</p>}
+          </div>
+          <div className="flex items-center gap-3">
+            {/* Streak */}
+            <div className="text-right" data-testid="streak-display">
+              <div className="text-lg font-bold font-display text-t1 inline-flex items-center gap-1">
+                <Flame className="h-4 w-4 text-orange" {...ICON_PROPS} />
+                {streak.isLoading ? '\u2014' : streakWeeks}
+              </div>
+              <div className="text-[9px] text-t3 tracking-wide uppercase">week streak</div>
+            </div>
+            {/* Theme toggle */}
+            <button
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="w-9 h-9 rounded-[10px] bg-raised border border-stroke grid place-items-center"
             >
-              {state.state === 'in_progress' ? 'RESUME' : 'START'}
-              <Play className="h-5 w-5" {...ICON_PROPS} />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {(state.state === 'scheduled' || state.state === 'in_progress') && (
-        <div className="text-xs text-t2 space-y-1">
-          <p className="inline-flex items-center gap-1.5">
-            <span>
-              Week <span className="font-display text-t1">{state.program.current_week ?? 1}</span>
-              /<span className="font-display text-t1">{state.program.weeks_duration}</span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <Flame className="h-3.5 w-3.5 text-orange" {...ICON_PROPS} />
-            <span className="font-display text-t1">{streak.data ?? 0}</span>
-          </p>
+              {isDark ? (
+                <Sun className="h-4 w-4 text-t3" {...ICON_PROPS} />
+              ) : (
+                <Moon className="h-4 w-4 text-t3" {...ICON_PROPS} />
+              )}
+            </button>
+          </div>
         </div>
-      )}
+      </header>
 
-      {user && <WeekCalendar userId={user.id} />}
+      {/* ---- Content ---- */}
+      <main className="px-3.5 pt-4 pb-24 space-y-5">
+        {/* Start Workout button */}
+        {state.state === 'scheduled' && (
+          <Button
+            className="w-full min-h-14 text-base font-bold rounded-xl inline-flex items-center justify-center gap-2"
+            onClick={async () => {
+              await startSession((state as { session: { id: string } }).session.id);
+              navigate(`/workout/${(state as { session: { id: string } }).session.id}`);
+            }}
+          >
+            Start Workout
+            <Play className="h-5 w-5" {...ICON_PROPS} />
+          </Button>
+        )}
 
-      {state.state === 'rest' && (
-        <Card className="bg-elevated">
-          <CardContent className="p-6 space-y-2">
-            <h2 className="text-xl font-bold text-t1 inline-flex items-center gap-2">
-              <Bed className="h-5 w-5 text-teal" {...ICON_PROPS} />
-              Rest day
-            </h2>
-            <p className="text-base text-t2">Next: tomorrow — {state.nextDay}</p>
-            <a
-              className="text-teal underline text-sm"
-              href="#ad-hoc"
-            >
-              Log ad-hoc workout
-            </a>
-          </CardContent>
-        </Card>
-      )}
+        {state.state === 'in_progress' && (
+          <Button
+            className="w-full min-h-14 text-base font-bold rounded-xl inline-flex items-center justify-center gap-2"
+            onClick={() => {
+              navigate(`/workout/${(state as { session: { id: string } }).session.id}`);
+            }}
+          >
+            Resume Workout
+            <Play className="h-5 w-5" {...ICON_PROPS} />
+          </Button>
+        )}
 
-      {state.state === 'generating' && (
-        <Card>
-          <CardContent className="p-6 space-y-2">
-            <h2 className="text-xl font-bold text-t1">Building your program…</h2>
-            <p className="text-base text-t2">This usually takes about 30 seconds</p>
-          </CardContent>
-        </Card>
-      )}
+        {state.state === 'no_program' && (
+          <Button
+            className="w-full min-h-14 text-base font-bold rounded-xl inline-flex items-center justify-center gap-2"
+            onClick={() => navigate('/onboarding')}
+          >
+            Build my program
+            <Play className="h-5 w-5" {...ICON_PROPS} />
+          </Button>
+        )}
 
-      {state.state === 'ready' && (
-        <Card>
-          <CardContent className="p-6 space-y-3">
-            <h2 className="text-xl font-bold text-t1">Your program is ready</h2>
-            <p className="text-base text-t2">
-              <span className="font-display text-t1">{state.program.weeks_duration}</span> weeks · {state.program.program_name}
-            </p>
-            <Button className="w-full min-h-12 text-base font-bold">Review program</Button>
-          </CardContent>
-        </Card>
-      )}
+        {state.state === 'generating' && (
+          <WidgetCard>
+            <h2 className="text-base font-bold text-t1">Building your program...</h2>
+            <p className="text-sm text-t2 mt-1">This usually takes about 30 seconds</p>
+          </WidgetCard>
+        )}
 
-      {state.state === 'no_program' && (
-        <Card>
-          <CardContent className="p-6 space-y-3">
-            <h2 className="text-xl font-bold text-t1 inline-flex items-center gap-2">
-              Welcome
-              <Hand className="h-5 w-5 text-teal" {...ICON_PROPS} />
-            </h2>
-            <p className="text-base text-t2">
-              Let's build your personalized training program. Takes about 90 seconds.
-            </p>
-            <Button
-              className="w-full min-h-14 text-base font-bold inline-flex items-center justify-center gap-2"
-              onClick={() => navigate('/onboarding')}
-            >
-              Build my program
-              <Play className="h-5 w-5" {...ICON_PROPS} />
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+        {state.state === 'ready' && (
+          <WidgetCard>
+            <h2 className="text-base font-bold text-t1">Your program is ready</h2>
+            <Button className="w-full mt-3 min-h-12 text-base font-bold">Review program</Button>
+          </WidgetCard>
+        )}
 
-      <div className="flex gap-3">
-        <Button
-          variant="secondary"
-          className="flex-1"
-          onClick={() => navigate('/exercises')}
-        >
-          Exercises
-        </Button>
-        <Button
-          variant="secondary"
-          className="flex-1"
-          onClick={() => navigate('/history')}
-        >
-          History
-        </Button>
-      </div>
+        {/* Week Calendar */}
+        <WeekCalendar userId={user.id} />
+
+        {/* Stat Strip */}
+        {summary.isLoading ? (
+          <div className="flex justify-between px-1">
+            <Skeleton className="h-10 w-20" />
+            <Skeleton className="h-10 w-20" />
+            <Skeleton className="h-10 w-20" />
+          </div>
+        ) : summary.data ? (
+          <StatStrip
+            workouts={summary.data.statTiles.workoutsCount}
+            volumeKg={summary.data.statTiles.totalVolumeKg}
+            prs={summary.data.statTiles.newPrsCount}
+          />
+        ) : null}
+
+        {/* Volume Bars */}
+        <Section label="Volume">
+          <WidgetCard>
+            {summary.isLoading ? (
+              <Skeleton className="h-[72px] w-full" />
+            ) : summary.data ? (
+              <VolumeBars bars={summary.data.volumeBars} />
+            ) : (
+              <p className="text-t3 text-sm">No volume data</p>
+            )}
+          </WidgetCard>
+        </Section>
+
+        {/* Muscle Work */}
+        <Section label="Muscle work" right="7 days">
+          <WidgetCard>
+            {muscleWork.isLoading ? (
+              <Skeleton className="h-[168px] w-full" />
+            ) : (
+              <MuscleWorkBars rows={muscleWork.data ?? []} />
+            )}
+          </WidgetCard>
+        </Section>
+
+        {/* Consistency Heatmap */}
+        <Section label="Consistency">
+          <WidgetCard>
+            {summary.isLoading ? (
+              <Skeleton className="h-[100px] w-full" />
+            ) : summary.data ? (
+              <ConsistencyHeatmap cells={summary.data.heatmap} />
+            ) : (
+              <p className="text-t3 text-sm">No consistency data</p>
+            )}
+          </WidgetCard>
+        </Section>
+
+        {/* Personal Records */}
+        <Section label="Personal records">
+          <WidgetCard>
+            {personalRecords.isLoading ? (
+              <Skeleton className="h-[120px] w-full" />
+            ) : (
+              <PersonalRecordsList records={personalRecords.data ?? []} />
+            )}
+          </WidgetCard>
+        </Section>
+
+        {/* Recent Workouts / History */}
+        <Section label="History" right="See all">
+          {recentWorkouts.isLoading ? (
+            <Skeleton className="h-[160px] w-full rounded-xl" />
+          ) : (
+            <RecentWorkoutsList sessions={recentWorkouts.data ?? []} />
+          )}
+        </Section>
+      </main>
     </div>
   );
 }

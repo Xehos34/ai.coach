@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bed, Flame, Hand, Play } from 'lucide-react';
+import { Bed, Flame, Hand, Moon, Play, Sun } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/features/dashboard/useToday';
 import { useStreak } from '@/features/dashboard/useStreak';
@@ -69,6 +69,16 @@ export default function Dashboard() {
   const today = useToday(user?.id);
   const streak = useStreak(user?.id);
 
+  const [isDark, setIsDark] = useState(() =>
+    document.documentElement.classList.contains('dark'),
+  );
+
+  const toggleTheme = () => {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle('dark', next);
+  };
+
   if (today.isLoading || !user) return <DashboardSkeleton />;
   if (today.isError) return <ErrorBanner onRetry={() => today.refetch()} />;
 
@@ -77,7 +87,20 @@ export default function Dashboard() {
 
   return (
     <div className="p-4 pt-8 space-y-6">
-      <h1 className="text-3xl font-bold text-t1">{greeting}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold text-t1">{greeting}</h1>
+        <button
+          onClick={toggleTheme}
+          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          className="w-9 h-9 rounded-[10px] bg-raised border border-stroke grid place-items-center"
+        >
+          {isDark ? (
+            <Sun className="h-4 w-4 text-t3" {...ICON_PROPS} />
+          ) : (
+            <Moon className="h-4 w-4 text-t3" {...ICON_PROPS} />
+          )}
+        </button>
+      </div>
 
       {(state.state === 'scheduled' || state.state === 'in_progress') && (
         <Card>

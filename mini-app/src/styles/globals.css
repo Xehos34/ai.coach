@@ -49,7 +49,33 @@
     --accent-helper-text: var(--teal);
   }
 
-  /* The v2 palette is dark-only; .dark class is a no-op kept for compatibility. */
+  /* Light theme — applied when Telegram sends a light color scheme.
+     ThemeBridge toggles .dark on <html>; absence of .dark = light mode. */
+  :root:not(.dark) {
+    --bg: #F6F5F1;
+    --raised: #FFFFFF;
+    --elevated: #EEEEE9;
+    --stroke: #DEDDD8;
+    --stroke-light: #D0CFC9;
+
+    --teal: #0D9488;
+    --teal-muted: rgba(13, 148, 136, 0.06);
+    --teal-soft: rgba(13, 148, 136, 0.12);
+
+    --orange: #D97706;
+    --orange-muted: rgba(217, 119, 6, 0.08);
+
+    --red: #DC2626;
+    --red-muted: rgba(220, 38, 38, 0.07);
+
+    --t1: #1A1A1D;
+    --t2: #52525A;
+    --t3: #8E8E96;
+    --t4: #B4B4BB;
+
+    --primary-foreground: #FFFFFF;
+  }
+
   .dark {
     --accent-helper-text: var(--teal);
   }

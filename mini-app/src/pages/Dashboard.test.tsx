@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom';
 // Mock the hooks and supabase auth — test the Dashboard component in isolation
 vi.mock('@/features/dashboard/useToday');
 vi.mock('@/features/dashboard/useStreak');
+vi.mock('@/components/WeekCalendar', () => ({
+  default: ({ userId }: { userId: string }) => <div data-testid="week-calendar" />,
+}));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {

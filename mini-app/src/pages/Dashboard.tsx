@@ -8,6 +8,7 @@ import { startSession } from '@/features/dashboard/startSession';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import WeekCalendar from '@/components/WeekCalendar';
 
 interface AuthUser {
   id: string;
@@ -142,6 +143,8 @@ export default function Dashboard() {
           </p>
         </div>
       )}
+
+      {user && <WeekCalendar userId={user.id} />}
 
       {state.state === 'rest' && (
         <Card className="bg-elevated">

@@ -120,7 +120,7 @@ Plans:
 - [x] 05-01-PLAN.md — Generator hygiene (scheduled_date + auto-archive + unique partial index + backfill)
 - [x] 05-02-PLAN.md — Dashboard SQL surface (get_dashboard_summary, get_muscle_work_7d, reschedule_session; migration 013)
 - [x] 05-03-PLAN.md — Theme tokens + DM Sans/Bitter font loading + migrate Phase 3 pages to v2 palette
-- [ ] 05-04-PLAN.md — Week Calendar component + RescheduleSheet wired to reschedule_session
+- [x] 05-04-PLAN.md — Week Calendar component + RescheduleSheet wired to reschedule_session
 - [ ] 05-05-PLAN.md — Dashboard v2 widgets (StatStrip, VolumeBars, MuscleWorkBars, ConsistencyHeatmap, PersonalRecordsList, RecentWorkoutsList)
 
 ### Phase 6: In-Session AI Coach

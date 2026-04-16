@@ -118,8 +118,8 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **GEN-HYG-01**: Every generated workout_sessions row ships with a non-null scheduled_date computed from program.start_date + user_profiles.available_days (default Mon/Tue/Thu/Fri for freq=4 if null) + week_number + session_number. [Plan 05-01]
 - [x] **GEN-HYG-02**: Generating a new active program auto-archives any prior active program for that user in the same persistProgram call. [Plan 05-01]
 - [x] **GEN-HYG-03**: DB-level unique partial index on workout_programs(user_id) WHERE status=active blocks duplicate-active state; migration 012 dedups existing history. [Plan 05-01]
-- [ ] **CAL-01**: Dashboard shows a Mon-Sun week calendar strip with state pills (scheduled / rest / in-progress / completed) and today visually distinct. [Plan 05-04]
-- [ ] **CAL-02**: Tapping a calendar cell navigates to /session/:sessionId on scheduled days and opens an empty rest-day sheet on rest days. [Plan 05-04]
+- [x] **CAL-01**: Dashboard shows a Mon-Sun week calendar strip with state pills (scheduled / rest / in-progress / completed) and today visually distinct. [Plan 05-04]
+- [x] **CAL-02**: Tapping a calendar cell navigates to /session/:sessionId on scheduled days and opens an empty rest-day sheet on rest days. [Plan 05-04]
 - [x] **CAL-03**: A kebab menu on non-completed scheduled cells opens a Move-to sheet listing the 6 other weekdays; selection calls reschedule_session RPC which rejects completed sessions at DB layer. [Plans 05-02 + 05-04]
 - [x] **DASH-01**: Dashboard stat strip shows this-week workouts completed, total volume kg, and new PR count (from get_dashboard_summary). [Plans 05-02 + 05-05]
 - [x] **DASH-02**: 7 volume bars Mon-Sun with today highlighted; zero days dim; max-normalized heights. [Plans 05-02 + 05-05]
@@ -237,8 +237,8 @@ Deferred to future release. Tracked but not in current roadmap.
 | GEN-HYG-01 | Phase 5 | Complete |
 | GEN-HYG-02 | Phase 5 | Complete |
 | GEN-HYG-03 | Phase 5 | Complete |
-| CAL-01 | Phase 5 | Pending |
-| CAL-02 | Phase 5 | Pending |
+| CAL-01 | Phase 5 | Complete |
+| CAL-02 | Phase 5 | Complete |
 | CAL-03 | Phase 5 | Complete |
 | DASH-01 | Phase 5 | Complete |
 | DASH-02 | Phase 5 | Complete |

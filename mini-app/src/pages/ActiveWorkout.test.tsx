@@ -137,6 +137,20 @@ vi.mock('@/features/session/useFinishSession', () => ({
   })),
 }));
 
+vi.mock('@/features/session/useUpdateSet', () => ({
+  useUpdateSet: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
+}));
+
+vi.mock('@/features/session/useUncheckSet', () => ({
+  useUncheckSet: vi.fn(() => ({
+    mutate: vi.fn(),
+    isPending: false,
+  })),
+}));
+
 // ── Coach tab mock (avoids zustand getState + scrollIntoView issues) ──────────
 vi.mock('@/components/ActiveWorkout/CoachTab', () => ({
   CoachTab: (props: { sessionId: string }) => (
@@ -191,10 +205,11 @@ describe('ActiveWorkout page', () => {
   });
 
   // ── Test 1: Tab rendering ─────────────────────────────────────────────────
-  it('renders three tab buttons: Log, Timer, Coach', () => {
+  // Timer tab removed (Gap 3c/4) — layout is now Log | Coach
+  it('renders two tab buttons: Log and Coach (Timer tab removed)', () => {
     renderPage();
     expect(screen.getByRole('button', { name: 'Log' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Timer' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Timer' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Coach' })).toBeInTheDocument();
   });
 

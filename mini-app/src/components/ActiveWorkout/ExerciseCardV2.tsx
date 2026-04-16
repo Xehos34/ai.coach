@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { SetInputRow } from './SetInputRow';
+import { InlineRestCountdown } from './InlineRestCountdown';
 import { useUpdateSet } from '@/features/session/useUpdateSet';
 import { useUncheckSet } from '@/features/session/useUncheckSet';
 import { getRestSeconds } from '@/features/session/restTierLookup';
@@ -136,6 +137,9 @@ export function ExerciseCardV2({
     }
   }
 
+  // Track which set index has an active rest countdown (set after check, cleared on skip/complete)
+  const [activeRestSetIdx, setActiveRestSetIdx] = useState<number | null>(null);
+
   // Local state for editing uncompleted set weights/reps before they're logged
   const [localEdits, setLocalEdits] = useState<
     Record<string, { weight?: number; reps?: number }>
@@ -187,6 +191,8 @@ export function ExerciseCardV2({
       rpe: 0,
       restSeconds: workoutExercise.rest_seconds,
     });
+    // Start inline rest countdown for this set index
+    setActiveRestSetIdx(index);
   };
 
   const handleRpeChange = (s: (typeof allSets)[0], rpeValue: number) => {
@@ -194,12 +200,17 @@ export function ExerciseCardV2({
       // Wire RPE update through useUpdateSet — POST-insert PATCH, never in the initial insert
       updateSet.mutate({ setId: s.dbSetId, sessionId, patch: { rpe: rpeValue } });
     }
+    // Notify parent in case it needs to start a timer (legacy; inline countdown handles this now)
     onRestStart(getRestSeconds(exercise));
   };
 
-  const handleUncheck = (s: (typeof allSets)[0]) => {
+  const handleUncheck = (s: (typeof allSets)[0], index: number) => {
     if (s.dbSetId) {
       uncheckSet.mutate({ setId: s.dbSetId, sessionId });
+    }
+    // Clear countdown for this set if it was active
+    if (activeRestSetIdx === index) {
+      setActiveRestSetIdx(null);
     }
   };
 
@@ -306,23 +317,32 @@ export function ExerciseCardV2({
 
           {/* Set rows */}
           {allSets.map((s, i) => (
-            <SetInputRow
-              key={s.key}
-              index={i}
-              weight={getWeight(s) ?? 0}
-              reps={getReps(s) ?? 0}
-              isDone={s.isDone}
-              isNext={
-                !allDone &&
-                (nextSetIdx >= 0 ? i === nextSetIdx : i === doneCount)
-              }
-              rpe={s.rpe}
-              onWeightChange={(v) => handleWeightChange(s, v)}
-              onRepsChange={(v) => handleRepsChange(s, v)}
-              onCheck={() => handleCheck(s, i)}
-              onUncheck={() => handleUncheck(s)}
-              onRpeChange={(rpe) => handleRpeChange(s, rpe)}
-            />
+            <div key={s.key}>
+              <SetInputRow
+                index={i}
+                weight={getWeight(s) ?? 0}
+                reps={getReps(s) ?? 0}
+                isDone={s.isDone}
+                isNext={
+                  !allDone &&
+                  (nextSetIdx >= 0 ? i === nextSetIdx : i === doneCount)
+                }
+                rpe={s.rpe}
+                onWeightChange={(v) => handleWeightChange(s, v)}
+                onRepsChange={(v) => handleRepsChange(s, v)}
+                onCheck={() => handleCheck(s, i)}
+                onUncheck={() => handleUncheck(s, i)}
+                onRpeChange={(rpe) => handleRpeChange(s, rpe)}
+              />
+              {/* Inline rest countdown: shown below the most-recently-checked set */}
+              {activeRestSetIdx === i && (
+                <InlineRestCountdown
+                  durationSec={getRestSeconds(exercise)}
+                  onSkip={() => setActiveRestSetIdx(null)}
+                  onComplete={() => setActiveRestSetIdx(null)}
+                />
+              )}
+            </div>
           ))}
 
           {/* Add set button */}

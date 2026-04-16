@@ -20,3 +20,15 @@ export const useStepperStore = create<StepperState>((set) => ({
   incReps: (delta) => set((s) => ({ reps: Math.max(0, s.reps + delta) })),
   reset: (weight, reps) => set({ weight, reps }),
 }));
+
+/* ---------- Session UI state (tab toggle) ---------- */
+
+interface SessionUiState {
+  activeTab: 'log' | 'timer' | 'coach';
+  setActiveTab: (tab: 'log' | 'timer' | 'coach') => void;
+}
+
+export const useSessionUiStore = create<SessionUiState>((set) => ({
+  activeTab: 'log',
+  setActiveTab: (activeTab) => set({ activeTab }),
+}));

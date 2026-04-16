@@ -115,8 +115,11 @@ export default function Dashboard() {
       : null;
 
   const weekLabel = program?.current_week ? `Week ${program.current_week}` : '';
-  const splitLabel = program?.program_name ?? '';
+  const splitLabel = program?.program_name
+    ? program.program_name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : '';
   const subtitle = [weekLabel, splitLabel].filter(Boolean).join(' \u00b7 ');
+  const greeting = user?.first_name ? `${user.first_name}'s Training` : 'My Training';
 
   return (
     <div className="min-h-screen">
@@ -124,7 +127,7 @@ export default function Dashboard() {
       <header className="sticky top-0 z-10 bg-bg border-b border-stroke px-4 py-3">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-xl font-bold font-display tracking-tight text-t1">Training</h1>
+            <h1 className="text-xl font-bold font-display tracking-tight text-t1">{greeting}</h1>
             {subtitle && <p className="text-xs text-t3 mt-0.5">{subtitle}</p>}
           </div>
           <div className="flex items-center gap-3">

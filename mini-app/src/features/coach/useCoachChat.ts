@@ -55,8 +55,10 @@ export function useCoachChat({
           throw new Error('Not authenticated');
         }
 
-        // 4. Build messages array (all store messages + current)
-        const allMessages = [...store.messages].map((m) => ({
+        // 4. Build messages array (all store messages + current userMsg)
+        // FIX (Gap 6): store.getState() captures a snapshot before addMessage completes;
+        // re-reading store.messages misses userMsg. Build from local union instead.
+        const allMessages = [...store.messages, userMsg].map((m) => ({
           role: m.role,
           content: m.content,
         }));

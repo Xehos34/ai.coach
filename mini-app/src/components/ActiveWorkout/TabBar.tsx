@@ -1,4 +1,4 @@
-type Tab = 'log' | 'timer' | 'coach';
+type Tab = 'log' | 'coach';
 
 interface Props {
   active: Tab;
@@ -7,13 +7,12 @@ interface Props {
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'log', label: 'Log' },
-  { id: 'timer', label: 'Timer' },
   { id: 'coach', label: 'Coach' },
 ];
 
 export function TabBar({ active, onChange }: Props) {
   return (
-    <div className="flex border-b border-stroke bg-bg sticky top-[76px] z-[9]">
+    <div className="flex border-b border-stroke bg-bg sticky top-[76px] z-30">
       {TABS.map((t) => (
         <button
           key={t.id}

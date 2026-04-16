@@ -76,8 +76,8 @@ export function ExerciseCardV2({
   // Build full set list: existing DB sets + planned (unfilled) sets
   const allSets: Array<{
     key: string;
-    weight: number;
-    reps: number;
+    weight: number | null;
+    reps: number | null;
     isDone: boolean;
     rpe: number | null;
     dbSetId?: string;
@@ -86,11 +86,19 @@ export function ExerciseCardV2({
 
   for (let i = 0; i < totalSets; i++) {
     const dbSet = sets[i];
+    // FIX (Gap 2): fallback chain — target → recommendedKg → last completed set weight
+    // Scan previously-built allSets for the most recent completed set of this exercise
+    const lastDoneSet = [...allSets].reverse().find((s) => s.isDone);
+    const lastCompletedWeight = lastDoneSet?.weight ?? null;
+    const lastCompletedReps = lastDoneSet?.reps ?? null;
+
     if (dbSet) {
       allSets.push({
-        key: dbSet.id,
-        weight: dbSet.weight_kg ?? recommendedKg ?? workoutExercise.target_weight_kg ?? 0,
-        reps: dbSet.reps ?? workoutExercise.target_reps_min ?? 8,
+        // FIX (Gap 5): use stable key `set-row-${i}` so SetInputRow stays mounted
+        // across the pre-log → post-log refetch (prevents showRpe state reset).
+        key: `set-row-${i}`,
+        weight: dbSet.weight_kg ?? recommendedKg ?? workoutExercise.target_weight_kg ?? lastCompletedWeight,
+        reps: dbSet.reps ?? workoutExercise.target_reps_min ?? lastCompletedReps,
         isDone: dbSet.completed && !dbSet.skipped,
         rpe: dbSet.rpe,
         dbSetId: dbSet.id,
@@ -98,9 +106,9 @@ export function ExerciseCardV2({
       });
     } else {
       allSets.push({
-        key: `planned-${i}`,
-        weight: recommendedKg ?? workoutExercise.target_weight_kg ?? 0,
-        reps: workoutExercise.target_reps_min ?? 8,
+        key: `set-row-${i}`,
+        weight: recommendedKg ?? workoutExercise.target_weight_kg ?? lastCompletedWeight,
+        reps: workoutExercise.target_reps_min ?? lastCompletedReps,
         isDone: false,
         rpe: null,
         setNumber: i + 1,
@@ -113,9 +121,9 @@ export function ExerciseCardV2({
     Record<string, { weight?: number; reps?: number }>
   >({});
 
-  const getWeight = (s: (typeof allSets)[0]) =>
+  const getWeight = (s: (typeof allSets)[0]): number | null =>
     localEdits[s.key]?.weight ?? s.weight;
-  const getReps = (s: (typeof allSets)[0]) =>
+  const getReps = (s: (typeof allSets)[0]): number | null =>
     localEdits[s.key]?.reps ?? s.reps;
 
   const updateLocal = (key: string, field: 'weight' | 'reps', val: number) => {
@@ -127,26 +135,23 @@ export function ExerciseCardV2({
 
   const handleCheck = (s: (typeof allSets)[0], index: number) => {
     if (s.isDone) return;
-    const w = getWeight(s);
-    const r = getReps(s);
-    // We'll pass rpe=0 initially; RpeInput will update it
+    const w = getWeight(s) ?? 0;
+    const r = getReps(s) ?? 0;
+    // FIX (Gap 5): do NOT pass rpe — Task 2 strips rpe from the insert payload
     onLogSet({
       workoutExerciseId: workoutExercise.id,
       setNumber: index + 1,
       weightKg: w,
       reps: r,
-      rpe: 0,
+      rpe: 0, // placeholder — useLogSet strips this before insert (see useLogSet.ts)
       restSeconds: workoutExercise.rest_seconds,
     });
   };
 
-  const handleRpeChange = (rpe: number) => {
-    // RPE is recorded but the set is already logged.
-    // The rest timer auto-starts from the logSet mutation.
+  const handleRpeChange = (_rpe: number) => {
+    // RPE update handled separately via useUpdateSet in Task 3+
+    // Rest start is deferred to InlineRestCountdown in Task 6
     onRestStart(workoutExercise.rest_seconds);
-    // RPE update would go through a separate mutation in production;
-    // for now it's captured in the logSet call.
-    void rpe;
   };
 
   return (
@@ -246,8 +251,8 @@ export function ExerciseCardV2({
             <SetInputRow
               key={s.key}
               index={i}
-              weight={getWeight(s)}
-              reps={getReps(s)}
+              weight={getWeight(s) ?? 0}
+              reps={getReps(s) ?? 0}
               isDone={s.isDone}
               isNext={
                 !allDone &&

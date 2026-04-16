@@ -218,8 +218,8 @@ export default function ActiveWorkout() {
 
   return (
     <div className="flex flex-col min-h-screen pb-20">
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-bg border-b border-stroke px-4 pt-3 pb-2.5">
+      {/* Header: z-40 to stay above TabBar (z-30) when exercise cards scroll under both */}
+      <header className="sticky top-0 z-40 bg-bg border-b border-stroke px-4 pt-3 pb-2.5">
         <div className="flex justify-between items-center mb-2">
           <div className="flex items-center gap-2.5">
             <button

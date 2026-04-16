@@ -17,6 +17,7 @@ import { FinishWorkoutDialog } from '@/components/FinishWorkoutDialog';
 import { TabBar } from '@/components/ActiveWorkout/TabBar';
 import { LogTab } from '@/components/ActiveWorkout/LogTab';
 import { TimerTab } from '@/components/ActiveWorkout/TimerTab';
+import { CoachTab } from '@/components/ActiveWorkout/CoachTab';
 
 export default function ActiveWorkout() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -137,6 +138,23 @@ export default function ActiveWorkout() {
     };
   };
   const nextSet = findNextSet();
+
+  // Find current exercise for coach context (first with incomplete sets)
+  const currentExercise = (session.workout_exercises as Array<{
+    id: string;
+    target_sets: number;
+    exercise: { name: string };
+    workout_sets: Array<{
+      completed: boolean;
+      skipped: boolean;
+      weight_kg: number | null;
+      reps: number | null;
+      rpe: number | null;
+    }>;
+  }>).find((we) => {
+    const doneCount = we.workout_sets.filter((s) => s.completed && !s.skipped).length;
+    return doneCount < we.target_sets;
+  }) ?? null;
 
   const handleLogSet = (params: {
     sessionId: string;
@@ -280,9 +298,13 @@ export default function ActiveWorkout() {
           />
         </div>
         <div style={{ display: activeTab === 'coach' ? 'block' : 'none' }}>
-          <div className="p-4 text-t3 text-sm">
-            Coach chat coming soon...
-          </div>
+          <CoachTab
+            sessionId={sessionId!}
+            programId={(session as { program_id?: string }).program_id ?? null}
+            currentExercise={currentExercise}
+            session={session}
+            userId={userId}
+          />
         </div>
       </div>
 

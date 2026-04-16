@@ -668,24 +668,24 @@ export const useCoachStore = create<CoachStore>((set) => ({
 | A4 | `ReadableStream` API works correctly in Telegram Mini App's WebView (both iOS and Android) | Architecture Patterns | If WebView doesn't support ReadableStream, need polyfill or fall back to non-streaming |
 | A5 | OpenAI embeddings API (`text-embedding-3-small`) is accessible from Supabase Edge Functions | Code Examples | If blocked, need alternative embedding endpoint or pre-compute embeddings client-side |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Coach tab: fresh per session or show history?**
+1. **Coach tab: fresh per session or show history?** **RESOLVED:** Plan 03 implements fresh-per-session via `coachStore.reset(sessionId)` on mount; no history carry-over.
    - What we know: CONTEXT.md lists this as Claude's discretion.
    - What's unclear: Whether Pablo wants to see past coaching conversations or start fresh.
    - Recommendation: Start fresh each session (simpler, avoids loading old context). Show a small "Previous session coach tips" summary at the top if any exist.
 
-2. **RPE input style: slider vs segment control?**
+2. **RPE input style: slider vs segment control?** **RESOLVED:** Plan 02 implements segmented control (pill buttons) for values [6, 7, 7.5, 8, 8.5, 9, 9.5, 10] in `RpeInput.tsx`.
    - What we know: CONTEXT.md says slider or segmented control, range 6-10 with 0.5 increments.
    - What's unclear: Which feels better on mobile.
    - Recommendation: Use segmented control (pill buttons) for 6/6.5/7/7.5/8/8.5/9/9.5/10 -- discrete taps are faster than drag-to-value on mobile during a workout.
 
-3. **Exercise history: new route or sheet?**
+3. **Exercise history: new route or sheet?** **RESOLVED:** Plan 02 uses navigation to `/exercises?highlight=${exercise.exercise.id}` via clock icon in `ExerciseCardV2.tsx` header.
    - What we know: CONTEXT.md leaves this to Claude's discretion. Two options: `/exercise/:exerciseId/history` route or a sheet/modal.
    - What's unclear: How much data to show.
    - Recommendation: Use a sheet/modal (bottom sheet). Keeps the user in the workout flow. Show last 5 sessions for that exercise with weight x reps progression.
 
-4. **Migration numbering**
+4. **Migration numbering** **RESOLVED:** Plan 01 creates `014_coach_chat_columns.sql` as the next migration after 013.
    - What we know: Latest migration is 013_phase5_dashboard_rpcs.sql.
    - Recommendation: Next migration is `014_coach_chat_columns.sql`.
 

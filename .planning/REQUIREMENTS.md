@@ -110,7 +110,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **QUAL-02**: Deterministic tables (volume-prescription, scaffold, contraindications, split-selection, progression, injury-tags, volume-landmarks) encapsulate every tabulated sport-science decision. volume-prescription is the authoritative source for sets/reps/RIR by (muscle, experience, goal, week).
 - [x] **QUAL-03**: Deterministic ship/refuse_and_ask router from smoke-gate results. Post-04-06 pivot: LLM-as-judge removed from shipped pipeline; `judge.ts` retained as future opt-in but not invoked by orchestrator. Rationale: deterministic pipeline cannot produce the kind of violations a judge would catch.
 - [x] **QUAL-04**: Program generation decomposed into 7 named steps; only step 7 (narrative) uses an LLM. Steps 1-6 are pure functions. Post-04-06 pivot: step 3 (exercise pick) became deterministic — no LLM call there anymore.
-- [x] **QUAL-05**: Five golden test profiles covering experience × goal × injury space committed to `scripts/fixtures/profiles/`; `scripts/eval-all-profiles.ts` CLI reports 5/5 ship against the 4-gate smoke test on first pass, no repair.
+- [x] **QUAL-05**: Five golden test profiles covering experience x goal x injury space committed to `scripts/fixtures/profiles/`; `scripts/eval-all-profiles.ts` CLI reports 5/5 ship against the 4-gate smoke test on first pass, no repair.
 - [x] **QUAL-06**: Production cutover — Supabase Edge Function `generate-program` replaces monolithic n8n program-generator workflow, Pablo running new-pipeline program end-to-end via the rewired n8n wrapper.
 
 ### Phase 5 — Generator Hygiene + Week Calendar + Dashboard v2
@@ -133,6 +133,18 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **VIS-03**: Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs render under the v2 palette without layout or behavior changes. BottomTabs is restyle-only: keep existing tab set (no rename to Log/Programs/Analytics/Coach), swap emoji for outline SVG icons, apply teal active accent. [Plan 05-03]
 - [x] **GEN-HYG-04**: Migration 012 adds a CHECK constraint on workout_programs.status restricting it to ('generating','ready','active','archived','paused','completed'). Plan 05-01 audits all existing status literals across supabase/, n8n/, mini-app/ before enabling the CHECK to avoid prod breakage. [Plan 05-01]
 - [x] **STREAK-01**: Streak is computed as consecutive ISO weeks (Mon-Sun) where completed-session count >= user_profiles.training_frequency. Surfaced via get_weekly_streak RPC returning { weeks, current_week_progress, required }. useStreak.ts is rewritten to consume the RPC; all day-consecutive logic removed. [Plans 05-02 + 05-05]
+
+### Phase 6 — In-Session AI Coach
+
+- [ ] **COACH-01**: Coach chat UI with streaming responses in the Coach tab of the Active Workout page. Message bubbles (coach = left/raised surface, user = right/teal-muted), typing indicator during streaming, "Coach" label on coach messages. [Plan 06-03]
+- [ ] **COACH-02**: Context bundle sent with every coach message: current session state (exercises, sets, RPE), last 5 completed sessions (summary), active program summary (split, week, frequency), user profile (experience, goals, injuries, equipment), KB RAG top-k results for the user's question. [Plans 06-01 + 06-03]
+- [ ] **COACH-03**: Quick-action chips wired to concrete behaviors: "Adjust my weight" reads active set context, "Form check tip" injects current exercise, "Swap this exercise" triggers existing n8n coach-swap handler, "Am I recovered enough?" checks recent RPE/volume. [Plan 06-03]
+- [ ] **COACH-04**: Chat persistence to `conversation_history` with `workout_session_id UUID` and `program_id UUID` FK columns (new migration). Existing `session_id VARCHAR(100)` remains untouched for Telegram bot usage. [Plan 06-01]
+- [ ] **COACH-05**: MEDIUM-tier streaming via OpenRouter (google/gemini-2.5-flash) in the `coach-chat` Supabase Edge Function using SSE passthrough (fetch + ReadableStream on client, not EventSource). [Plan 06-01]
+- [ ] **COACH-06**: Cost control at ~$0.002/message via context truncation: system prompt ~500 tokens, session summary ~300, historical ~250, profile ~150, KB ~500, user message ~50. Max 2000 input tokens. Conversation window capped at last 10 messages. [Plans 06-01 + 06-03]
+- [ ] **AW-V2-01**: Set-row redesign: single row per set with inline inputs (# | weight kg | reps | check checkbox). Weight step 2.5, reps step 1. Checked state: teal checkbox, row opacity 0.5, line-through on exercise name. Next uncompleted set has left teal border. "+ Add set" button with dashed border below each exercise. Auto-progression pre-fill preserved. [Plan 06-02]
+- [ ] **AW-V2-02**: Science-based rest timer with exercise classification lookup: compound heavy (barbell + squat/hinge/push + heavy muscle) = 180s, compound medium = 120s, isolation = 75s. Timer auto-starts after completing a set. Circular SVG countdown with color transition teal -> orange (<=30s) -> red (<=10s). Preset buttons: 1m/1.5m/2m/2.5m/3m. Next set preview below timer. [Plan 06-02]
+- [ ] **AW-V2-03**: Active Workout page tab toggle (Log / Timer / Coach) with sticky tab bar below header, teal bottom border on active tab. Tab state persists within session (switching tabs preserves Coach chat scroll and Timer countdown). [Plan 06-02]
 
 ## v2 Requirements
 
@@ -252,12 +264,21 @@ Deferred to future release. Tracked but not in current roadmap.
 | VIS-03 | Phase 5 | Complete |
 | GEN-HYG-04 | Phase 5 | Complete |
 | STREAK-01 | Phase 5 | Complete |
+| COACH-01 | Phase 6 | Pending |
+| COACH-02 | Phase 6 | Pending |
+| COACH-03 | Phase 6 | Pending |
+| COACH-04 | Phase 6 | Pending |
+| COACH-05 | Phase 6 | Pending |
+| COACH-06 | Phase 6 | Pending |
+| AW-V2-01 | Phase 6 | Pending |
+| AW-V2-02 | Phase 6 | Pending |
+| AW-V2-03 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 58 total (+ 18 Phase 5 additions: GEN-HYG, CAL, DASH, VIS, STREAK)
-- Mapped to phases: 76
+- v1 requirements: 58 total (+ 18 Phase 5 + 9 Phase 6 additions: COACH, AW-V2)
+- Mapped to phases: 85
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-20*
-*Last updated: 2026-04-15 — Phase 5 decisions locked: GEN-HYG-04 status CHECK, STREAK-01 weekly-completion streak, DASH-06 1.0/0.5 attribution, session route /session/:sessionId, BottomTabs restyle-only*
+*Last updated: 2026-04-16 — Phase 6 requirements added: COACH-01..06 (in-session AI coach), AW-V2-01..03 (Active Workout redesign)*

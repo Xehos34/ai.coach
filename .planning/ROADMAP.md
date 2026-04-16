@@ -76,7 +76,7 @@ Plans:
 
 Plans:
 - [x] 03-01-PLAN.md — Test infrastructure (pin guard, quick/full aggregators, regex parser tests, SQL harness stubs)
-- [x] 03-02-PLAN.md — Server primitives (migrations 006–010: rest_timers, current_exercise_id, get_recommended_weight, finalize_workout_session, pg_cron dispatcher + telegram-notify Edge Function)
+- [x] 03-02-PLAN.md — Server primitives (migrations 006-010: rest_timers, current_exercise_id, get_recommended_weight, finalize_workout_session, pg_cron dispatcher + telegram-notify Edge Function)
 - [x] 03-03-PLAN.md — Mini App scaffold (React 18 + Vite 5 + Tailwind 3 + sdk-react 2.0.25, auth bootstrap, ThemeBridge, router shell, tests)
 - [x] 03-04-PLAN.md — Dashboard page (TGMA-02, shadcn primitives, useToday/useStreak hooks, START flow)
 - [x] 03-05-PLAN.md — Active Workout page (WKCO-01/03/04/05/06/07 + TGMA-04, optimistic set logging, rest timer sheet, auto-progression pre-fill, finish flow with PR detection, Realtime subscription for coach swaps)
@@ -91,7 +91,7 @@ Plans:
 **Status**: COMPLETE (verified 2026-04-15, 6/6 must-haves passed)
 **Success Criteria** (what is TRUE post-pivot):
   1. All 5 golden profiles ship on first pass against the 4-gate smoke test (G01/G02/G07/G20); no repair loop
-  2. End-to-end generation cost ≤$0.05/run — only step-7 narration incurs LLM spend
+  2. End-to-end generation cost <=\$0.05/run — only step-7 narration incurs LLM spend
   3. `scripts/eval-all-profiles.ts` runs the 4-gate rubric locally against all 5 profiles in ~20ms, no network
   4. `deno test` for the Edge Function passes (135 tests) without hitting any live service
   5. Pablo's onboarding webhook is flipped from n8n (`7kolITvyVvrTN9UO`) to the Edge Function, live cutover verified in 04-05
@@ -111,7 +111,7 @@ Plans:
 **Requirements**: GEN-HYG-01, GEN-HYG-02, GEN-HYG-03, CAL-01, CAL-02, CAL-03, DASH-01, DASH-02, DASH-03, DASH-04, DASH-05, DASH-06, DASH-07, VIS-01, VIS-02, VIS-03
 **Success Criteria** (what must be TRUE):
   1. Running the program generator produces sessions with `scheduled_date` populated on every row, and any previous active program for that user is auto-archived — no more duplicate-active state
-  2. Dashboard shows a Mon–Sun week calendar strip indicating each day's state (scheduled / rest / in-progress / completed) and a session can be rescheduled to another weekday via a "move to…" menu
+  2. Dashboard shows a Mon-Sun week calendar strip indicating each day's state (scheduled / rest / in-progress / completed) and a session can be rescheduled to another weekday via a "move to..." menu
   3. Dashboard widgets render from real data: this-week stat strip, 7-day volume bars, 4-week consistency dot grid, Personal Records list, Recent Workouts cards, Muscle Work ranked bars (replaces v1 recovery silhouette)
   4. Visual theme (gym-notebook v2 palette + DM Sans/Bitter typography) is applied consistently across Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs
 **Plans**: 5 plans
@@ -126,14 +126,20 @@ Plans:
 ### Phase 6: In-Session AI Coach
 **Goal**: During an active workout the user can ask the AI coach anything and get an answer grounded in full context — current session, last N sessions, program, profile, and the exercise knowledge base — streamed back in the Active Workout page.
 **Depends on**: Phase 5 (dashboard + calendar exist; context shape is stable)
-**Requirements**: COACH-01..COACH-06, AW-V2-01..AW-V2-03 (to be added during planning)
+**Requirements**: COACH-01, COACH-02, COACH-03, COACH-04, COACH-05, COACH-06, AW-V2-01, AW-V2-02, AW-V2-03
 **Success Criteria** (what must be TRUE):
   1. Active Workout page has a Log / Timer / Coach tab toggle; Coach tab opens a chat UI with quick-action chips
   2. A new `coach-chat` Edge Function streams MEDIUM-tier completions with a context bundle (current session state, last 5 sessions, program summary, user profile, KB RAG top-k)
   3. Chat messages persist to `conversation_history` with session and program FKs
-  4. Quick-action chips are wired to concrete behaviors — "Suggest next weight" reads the active set, "Swap exercise" triggers the existing n8n coach-swap handler
-  5. Set-row UI is redesigned (inline weight + reps inputs, clearer checked state) per mockup 1
-**Plans**: TBD (expected 5 plans)
+  4. Quick-action chips are wired to concrete behaviors — "Adjust my weight" reads the active set, "Swap exercise" triggers the existing n8n coach-swap handler
+  5. Set-row UI is redesigned (inline weight + reps inputs, clearer checked state) per v2 mockup
+**Plans**: 4 plans
+
+Plans:
+- [ ] 06-01-PLAN.md — Schema migration (conversation_history FKs) + coach-chat streaming Edge Function
+- [ ] 06-02-PLAN.md — Active Workout UI rebuild (Log/Timer/Coach tabs, set-row redesign, circular rest timer, RPE tooltip)
+- [ ] 06-03-PLAN.md — Coach tab wiring (streaming chat hook, zustand store, context bundle, quick-action chips, chat UI)
+- [ ] 06-04-PLAN.md — Tests + deployment + human verification
 
 ### Phase 7: Social / XP / Leaderboard
 **Goal**: User can invite friends via a Telegram deep-link, earns XP for every workout action, and sees a weekly leaderboard scoped to their friend circle on the dashboard.
@@ -161,7 +167,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -170,6 +176,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 3. Mini App + Workout Loop | 7/8 | Executing   | - |
 | 4. Quality-First Program Generation Pipeline | 6/6 | Complete (04-06 deterministic pivot) | 2026-04-15 |
 | 5. Generator Hygiene + Week Calendar + Dashboard v2 | 5/5 | Complete | 2026-04-16 |
-| 6. In-Session AI Coach | 0/TBD | Not started | - |
+| 6. In-Session AI Coach | 0/4 | Planned | - |
 | 7. Social / XP / Leaderboard | 0/TBD | Not started | - |
 | 8. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

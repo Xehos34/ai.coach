@@ -119,7 +119,7 @@ Plans:
 Plans:
 - [x] 05-01-PLAN.md — Generator hygiene (scheduled_date + auto-archive + unique partial index + backfill)
 - [x] 05-02-PLAN.md — Dashboard SQL surface (get_dashboard_summary, get_muscle_work_7d, reschedule_session; migration 013)
-- [ ] 05-03-PLAN.md — Theme tokens + DM Sans/Bitter font loading + migrate Phase 3 pages to v2 palette
+- [x] 05-03-PLAN.md — Theme tokens + DM Sans/Bitter font loading + migrate Phase 3 pages to v2 palette
 - [ ] 05-04-PLAN.md — Week Calendar component + RescheduleSheet wired to reschedule_session
 - [ ] 05-05-PLAN.md — Dashboard v2 widgets (StatStrip, VolumeBars, MuscleWorkBars, ConsistencyHeatmap, PersonalRecordsList, RecentWorkoutsList)
 
@@ -169,7 +169,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
 | 3. Mini App + Workout Loop | 7/8 | Executing   | - |
 | 4. Quality-First Program Generation Pipeline | 6/6 | Complete (04-06 deterministic pivot) | 2026-04-15 |
-| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 0/5 | Not started | - |
+| 5. Generator Hygiene + Week Calendar + Dashboard v2 | 3/5 | Executing | - |
 | 6. In-Session AI Coach | 0/TBD | Not started | - |
 | 7. Social / XP / Leaderboard | 0/TBD | Not started | - |
 | 8. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

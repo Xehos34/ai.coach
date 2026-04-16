@@ -128,9 +128,9 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **DASH-05**: Recent Workouts list shows the last 3 completed sessions with name, date, duration, exercise count, volume, and PR chip; tapping a card navigates to /session/:sessionId. [Plan 05-05]
 - [x] **DASH-06**: Muscle Work widget renders a ranked horizontal bar list for the top-6 muscles worked in the last 7 days with session counts, backed by get_muscle_work_7d RPC using fixed volume attribution (primary muscle = 1.0, secondary muscles = 0.5 — inline, not tunable). Replaces the v1 recovery/silhouette idea. [Plans 05-02 + 05-05]
 - [ ] **DASH-07**: Finishing a workout invalidates all [dashboard] / [week] / [today] query keys so widgets refresh within one render cycle. [Plan 05-05]
-- [ ] **VIS-01**: Gym-notebook v2 palette applied via :root CSS custom properties + Tailwind extend.colors; no hardcoded hex/rgb in migrated source. [Plan 05-03]
-- [ ] **VIS-02**: DM Sans (UI) and Bitter (display/numeric) fonts load from Google Fonts on app boot; body uses DM Sans; .font-display utility targets numerics. [Plan 05-03]
-- [ ] **VIS-03**: Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs render under the v2 palette without layout or behavior changes. BottomTabs is restyle-only: keep existing tab set (no rename to Log/Programs/Analytics/Coach), swap emoji for outline SVG icons, apply teal active accent. [Plan 05-03]
+- [x] **VIS-01**: Gym-notebook v2 palette applied via :root CSS custom properties + Tailwind extend.colors; no hardcoded hex/rgb in migrated source. [Plan 05-03]
+- [x] **VIS-02**: DM Sans (UI) and Bitter (display/numeric) fonts load from Google Fonts on app boot; body uses DM Sans; .font-display utility targets numerics. [Plan 05-03]
+- [x] **VIS-03**: Dashboard, Active Workout, Exercise Library, Workout History, and BottomTabs render under the v2 palette without layout or behavior changes. BottomTabs is restyle-only: keep existing tab set (no rename to Log/Programs/Analytics/Coach), swap emoji for outline SVG icons, apply teal active accent. [Plan 05-03]
 - [x] **GEN-HYG-04**: Migration 012 adds a CHECK constraint on workout_programs.status restricting it to ('generating','ready','active','archived','paused','completed'). Plan 05-01 audits all existing status literals across supabase/, n8n/, mini-app/ before enabling the CHECK to avoid prod breakage. [Plan 05-01]
 - [x] **STREAK-01**: Streak is computed as consecutive ISO weeks (Mon-Sun) where completed-session count >= user_profiles.training_frequency. Surfaced via get_weekly_streak RPC returning { weeks, current_week_progress, required }. useStreak.ts is rewritten to consume the RPC; all day-consecutive logic removed. [Plans 05-02 + 05-05]
 
@@ -247,9 +247,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | DASH-05 | Phase 5 | Pending |
 | DASH-06 | Phase 5 | Complete |
 | DASH-07 | Phase 5 | Pending |
-| VIS-01 | Phase 5 | Pending |
-| VIS-02 | Phase 5 | Pending |
-| VIS-03 | Phase 5 | Pending |
+| VIS-01 | Phase 5 | Complete |
+| VIS-02 | Phase 5 | Complete |
+| VIS-03 | Phase 5 | Complete |
 | GEN-HYG-04 | Phase 5 | Complete |
 | STREAK-01 | Phase 5 | Complete |
 

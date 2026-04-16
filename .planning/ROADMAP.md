@@ -133,13 +133,14 @@ Plans:
   3. Chat messages persist to `conversation_history` with session and program FKs
   4. Quick-action chips are wired to concrete behaviors — "Adjust my weight" reads the active set, "Swap exercise" triggers the existing n8n coach-swap handler
   5. Set-row UI is redesigned (inline weight + reps inputs, clearer checked state) per v2 mockup
-**Plans**: 4 plans
+**Plans**: 5 plans
 
 Plans:
 - [ ] 06-01-PLAN.md — Schema migration (conversation_history FKs) + coach-chat streaming Edge Function
 - [ ] 06-02-PLAN.md — Active Workout UI rebuild (Log/Timer/Coach tabs, set-row redesign, circular rest timer, RPE tooltip)
 - [ ] 06-03-PLAN.md — Coach tab wiring (streaming chat hook, zustand store, context bundle, quick-action chips, chat UI)
 - [ ] 06-04-PLAN.md — Tests + deployment + human verification
+- [ ] 06-05-PLAN.md — UAT gap closure (RPE blocker, set uncheck, inline rest countdown kill Timer tab, coach chip empty-messages fix, progress bar + Finish diagnosis, prefill fallback)
 
 ### Phase 7: Social / XP / Leaderboard
 **Goal**: User can invite friends via a Telegram deep-link, earns XP for every workout action, and sees a weekly leaderboard scoped to their friend circle on the dashboard.

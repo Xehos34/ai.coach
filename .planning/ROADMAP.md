@@ -14,10 +14,10 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Supabase schema, RLS, auth, and 2,500-exercise RAG database with HNSW-indexed embeddings (completed 2026-03-20)
 - [x] **Phase 2: Bot + Program Generation** - Telegram bot with onboarding, AI workout program generation, and operational infrastructure (completed 2026-03-21)
-- [ ] **Phase 3: Mini App + Workout Loop** - React Mini App with full daily workout session experience
+- [x] **Phase 3: Mini App + Workout Loop** - React Mini App with full daily workout session experience (completed 2026-04-15; 5/5 automated success criteria verified; 5 human-device items accepted via live Phase 5/6 deployment)
 - [x] **Phase 4: Quality-First Program Generation Pipeline** - Replace monolithic n8n generator with deterministic Edge Function pipeline (4-gate smoke test post-04-06 pivot; only step-7 narration uses LLM)
 - [x] **Phase 5: Generator Hygiene + Week Calendar + Dashboard v2** - Fix scheduled_date + duplicate-active bugs, add week calendar, build dashboard widgets (stats, volume bars, heatmap, PRs, recent workouts, muscle recovery map) (completed 2026-04-16)
-- [ ] **Phase 6: In-Session AI Coach** - Streaming coach chat inside Active Workout with full context (current session, history, program, profile, KB RAG), quick-action chips, set-row redesign
+- [x] **Phase 6: In-Session AI Coach** - Streaming coach chat inside Active Workout with full context (current session, history, program, profile, KB RAG), quick-action chips, set-row redesign (completed 2026-04-16; all 8 UAT gaps closed in 06-05)
 - [ ] **Phase 7: Social / XP / Leaderboard** - Friend invite via Telegram deep-link, XP event table + rubric, friends-scope leaderboard widget, streak/XP header chrome
 - [ ] **Phase 8: Nutrition, Progress, and Intelligence** - Meal logging, progress tracking, weekly AI check-ins, and n8n automation (was Phase 5)
 
@@ -82,7 +82,7 @@ Plans:
 - [x] 03-05-PLAN.md — Active Workout page (WKCO-01/03/04/05/06/07 + TGMA-04, optimistic set logging, rest timer sheet, auto-progression pre-fill, finish flow with PR detection, Realtime subscription for coach swaps)
 - [x] 03-06-PLAN.md — Exercise Library + Workout History pages (TGMA-03, TGMA-05, hybrid search, detail sheet with sparkline, reverse-chron history with PR badges, session detail drill-down)
 - [x] 03-07-PLAN.md — n8n workflows (WKCO-02/04: set-log handler with regex + LLM fallback, coach-swap handler with MEDIUM-tier reasoning, phase2-message-router patch)
-- [ ] 03-08-PLAN.md — E2E verification + deployment (Playwright against mocks, deploy-phase-3.sh, manual verification checklist, human sign-off checkpoint)
+- [x] 03-08-PLAN.md — E2E verification + deployment (Playwright against mocks, deploy-phase-3.sh, manual verification checklist, human sign-off checkpoint)
 
 ### Phase 4: Quality-First Program Generation Pipeline
 **Goal**: Replace the monolithic n8n program generator with a fully deterministic Supabase Edge Function pipeline — 4-gate smoke test, single-pass, only step-7 narration uses an LLM
@@ -136,11 +136,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 06-01-PLAN.md — Schema migration (conversation_history FKs) + coach-chat streaming Edge Function
-- [ ] 06-02-PLAN.md — Active Workout UI rebuild (Log/Timer/Coach tabs, set-row redesign, circular rest timer, RPE tooltip)
-- [ ] 06-03-PLAN.md — Coach tab wiring (streaming chat hook, zustand store, context bundle, quick-action chips, chat UI)
-- [ ] 06-04-PLAN.md — Tests + deployment + human verification
-- [ ] 06-05-PLAN.md — UAT gap closure (RPE blocker, set uncheck, inline rest countdown kill Timer tab, coach chip empty-messages fix, progress bar + Finish diagnosis, prefill fallback)
+- [x] 06-01-PLAN.md — Schema migration (conversation_history FKs) + coach-chat streaming Edge Function
+- [x] 06-02-PLAN.md — Active Workout UI rebuild (Log/Timer/Coach tabs, set-row redesign, circular rest timer, RPE tooltip)
+- [x] 06-03-PLAN.md — Coach tab wiring (streaming chat hook, zustand store, context bundle, quick-action chips, chat UI)
+- [x] 06-04-PLAN.md — Tests + deployment + human verification
+- [x] 06-05-PLAN.md — UAT gap closure (RPE blocker, set uncheck, inline rest countdown kill Timer tab, coach chip empty-messages fix, progress bar + Finish diagnosis, prefill fallback)
 
 ### Phase 7: Social / XP / Leaderboard
 **Goal**: User can invite friends via a Telegram deep-link, earns XP for every workout action, and sees a weekly leaderboard scoped to their friend circle on the dashboard.
@@ -174,9 +174,9 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-03-20 |
 | 2. Bot + Program Generation | 5/5 | Complete   | 2026-03-21 |
-| 3. Mini App + Workout Loop | 7/8 | Executing   | - |
+| 3. Mini App + Workout Loop | 8/8 | Complete    | 2026-04-15 |
 | 4. Quality-First Program Generation Pipeline | 6/6 | Complete (04-06 deterministic pivot) | 2026-04-15 |
 | 5. Generator Hygiene + Week Calendar + Dashboard v2 | 5/5 | Complete | 2026-04-16 |
-| 6. In-Session AI Coach | 0/4 | Planned | - |
+| 6. In-Session AI Coach | 5/5 | Complete | 2026-04-16 |
 | 7. Social / XP / Leaderboard | 0/TBD | Not started | - |
 | 8. Nutrition, Progress, and Intelligence | 0/TBD | Not started | - |

@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-04-16T15:08:30.086Z",
+  "phase": "06",
+  "phase_name": "in-session-ai-coach",
+  "phase_dir": ".planning/phases/06-in-session-ai-coach",
+  "plan": 4,
+  "task": 2,
+  "total_tasks": 2,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "06-01", "name": "Backend infrastructure (migration + Edge Function)", "status": "done", "commit": "3a783c1"},
+    {"id": "06-02", "name": "Active Workout UI rebuild (tabs, set rows, timer)", "status": "done", "commit": "683c736"},
+    {"id": "06-03", "name": "Coach tab wiring (streaming chat, chips, context bundle)", "status": "done", "commit": "3fc00a2"},
+    {"id": "06-04-T1", "name": "Update tests + deploy Edge Function + deploy mini-app", "status": "done", "commit": "600bd7a"},
+    {"id": "06-04-T2", "name": "Human verification of full phase", "status": "in_progress", "progress": "Deployed to Cloudflare Pages and presented checkpoint to Pablo"}
+  ],
+  "remaining_tasks": [
+    {"id": "06-04-T2", "name": "Human verification checkpoint — Pablo to test AW redesign + coach chat", "status": "awaiting_human"}
+  ],
+  "blockers": [
+    {"description": "Cloudflare Pages production branch was set to 'main' but we deploy from 'master'. Had to use --branch main flag. Fixed this session but future deploys must use --branch main.", "type": "technical", "workaround": "Use: npx wrangler pages deploy dist --project-name fitcoach-miniapp --branch main --commit-dirty=true"},
+    {"description": "Pablo reports seeing no diff from old AW page after deploy. Redeployed with --branch main, production URL now serves new bundle (index-CJsslgif.js). May be Telegram WebView cache — user needs to close and reopen Mini App from bot.", "type": "human_action", "workaround": "Close Telegram Mini App completely and reopen from bot"}
+  ],
+  "human_actions_pending": [
+    {"action": "Pablo to test the redesigned Active Workout page in Telegram Mini App", "context": "All code deployed. Need fresh open (not cached) to see changes.", "blocking": true}
+  ],
+  "decisions": [
+    {"decision": "Deployed with --branch main to match Cloudflare Pages production branch config", "rationale": "Git branch is 'master' but CF Pages production is configured for 'main'", "phase": "06"},
+    {"decision": "Coach chat uses fetch+ReadableStream for SSE (not EventSource)", "rationale": "EventSource cannot POST with auth headers", "phase": "06"},
+    {"decision": "Rest timer tiers: compound heavy 180s, compound medium 120s, isolation 75s", "rationale": "Science-based defaults from Pablo's feedback", "phase": "06"}
+  ],
+  "uncommitted_files": [],
+  "next_action": "Get Pablo's feedback on the redesigned AW page. If approved, run phase verification + ROADMAP completion. If issues found, fix and redeploy.",
+  "context_notes": "All 4 plans executed across 3 waves. Plans 06-01 through 06-03 fully complete. Plan 06-04 Task 1 (tests+deploy) complete. Task 2 is the human checkpoint — Pablo needs to verify the full AW redesign + coach chat. Phase verification, code review, regression gate, and ROADMAP update still pending after human approval."
+}

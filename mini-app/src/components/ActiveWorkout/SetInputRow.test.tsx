@@ -21,57 +21,59 @@ function renderRow(props: Partial<Parameters<typeof SetInputRow>[0]> = {}) {
   return render(createElement(SetInputRow, defaults));
 }
 
-describe('SetInputRow: RPE persistence (Gap 5)', () => {
-  it('T3-1: RPE segmented control renders when isDone=true', () => {
+describe('SetInputRow: RPE picker (5-button effort scale)', () => {
+  it('T3-1: 5 effort buttons render when isDone=true && rpe=null', () => {
     renderRow({ isDone: true, rpe: null });
-    // All 8 RPE value buttons should be present
-    const rpeValues = ['6', '7', '7.5', '8', '8.5', '9', '9.5', '10'];
-    for (const v of rpeValues) {
-      expect(screen.getByRole('button', { name: v })).toBeInTheDocument();
+    const labels = [
+      'Light — RPE 6',
+      'Moderate — RPE 7',
+      'Hard — RPE 8',
+      'Very Hard — RPE 9',
+      'Max — RPE 10',
+    ];
+    for (const l of labels) {
+      expect(screen.getByRole('button', { name: l })).toBeInTheDocument();
     }
   });
 
-  it('T3-2: RPE segmented control is NOT visible when isDone=false', () => {
+  it('T3-2: RPE picker is NOT visible when isDone=false', () => {
     renderRow({ isDone: false, rpe: null });
-    expect(screen.queryByRole('button', { name: '8' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Hard — RPE 8' })
+    ).not.toBeInTheDocument();
   });
 
-  it('T3-3: clicking RPE value fires onRpeChange with the numeric value', () => {
+  it('T3-3: clicking an effort button fires onRpeChange with the mapped RPE', () => {
     const onRpeChange = vi.fn();
     renderRow({ isDone: true, rpe: null, onRpeChange });
-    fireEvent.click(screen.getByRole('button', { name: '8' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hard — RPE 8' }));
     expect(onRpeChange).toHaveBeenCalledWith(8);
   });
 
-  it('T3-4: RPE control is visible even when rpe is already set (no !rpe gate)', () => {
-    // Row has rpe=8 already — control should still render (user may want to re-pick)
+  it('T3-4: once RPE is set, picker disappears and emoji chip is shown inline', () => {
     renderRow({ isDone: true, rpe: 8 });
-    const rpeValues = ['6', '7', '7.5', '8', '8.5', '9', '9.5', '10'];
-    for (const v of rpeValues) {
-      expect(screen.getByRole('button', { name: v })).toBeInTheDocument();
-    }
+    // Picker gone
+    expect(
+      screen.queryByRole('button', { name: 'Hard — RPE 8' })
+    ).not.toBeInTheDocument();
+    // Inline chip is present (aria-label on the span)
+    expect(screen.getByLabelText('Hard — RPE 8')).toBeInTheDocument();
   });
 
-  it('T3-5: Info icon still renders in RPE section when isDone=true', () => {
-    renderRow({ isDone: true, rpe: null });
-    const infoBtn = screen.getByLabelText('What is RPE?');
-    expect(infoBtn).toBeInTheDocument();
-    fireEvent.click(infoBtn);
-    expect(screen.getByText('Rate of Perceived Exertion')).toBeInTheDocument();
+  it('T3-5: legacy RPE 7.5 rounds up to Hard (RPE 8)', () => {
+    renderRow({ isDone: true, rpe: 7.5 });
+    expect(screen.getByLabelText('Hard — RPE 8')).toBeInTheDocument();
   });
 });
 
 describe('SetInputRow: uncheck wiring (Gap 3b)', () => {
   it('check button is NOT disabled when isDone=true', () => {
     renderRow({ isDone: true });
-    // Find the check button (it has the checkmark SVG when done)
-    // The check button is a 7x7 grid button with no text
     const buttons = screen.getAllByRole('button');
-    // Exclude RPE buttons (they have text like "6", "8" etc) and info button
     const checkBtn = buttons.find(
       (b) =>
-        !b.textContent?.match(/^\d/) &&
         b.getAttribute('aria-label') !== 'What is RPE?' &&
+        !b.getAttribute('aria-label')?.includes('RPE ') &&
         b.className.includes('w-7')
     );
     expect(checkBtn).toBeTruthy();
@@ -85,8 +87,8 @@ describe('SetInputRow: uncheck wiring (Gap 3b)', () => {
     const buttons = screen.getAllByRole('button');
     const checkBtn = buttons.find(
       (b) =>
-        !b.textContent?.match(/^\d/) &&
         b.getAttribute('aria-label') !== 'What is RPE?' &&
+        !b.getAttribute('aria-label')?.includes('RPE ') &&
         b.className.includes('w-7')
     );
     expect(checkBtn).toBeTruthy();

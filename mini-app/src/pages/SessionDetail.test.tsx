@@ -80,9 +80,10 @@ describe('SessionDetail', () => {
     expect(screen.getByText('Overhead Press')).toBeInTheDocument();
 
     // Check set details — 6 sets total across 2 exercises
-    expect(screen.getByText('Set 1: 80kg × 8 @ RPE 7')).toBeInTheDocument();
-    expect(screen.getByText('Set 3: 80kg × 7 @ RPE 8')).toBeInTheDocument();
-    expect(screen.getByText('Set 1: 60kg × 8 @ RPE 7')).toBeInTheDocument();
+    expect(screen.getByText('Set 3: 80kg × 7 · 😤 Hard')).toBeInTheDocument();
+    // Two sets share "Set 1: 80kg × 8 · 😐 Moderate" / "Set 1: 60kg × 8 · 😐 Moderate"
+    expect(screen.getByText('Set 1: 80kg × 8 · 😐 Moderate')).toBeInTheDocument();
+    expect(screen.getByText('Set 1: 60kg × 8 · 😐 Moderate')).toBeInTheDocument();
   });
 
   it('"← History" back button navigates back', () => {

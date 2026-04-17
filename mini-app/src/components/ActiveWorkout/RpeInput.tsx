@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Info } from 'lucide-react';
-
-const RPE_VALUES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
+import { EFFORT_OPTIONS } from './effortScale';
 
 interface Props {
   value: number | null;
@@ -13,9 +12,8 @@ export function RpeInput({ value, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      {/* Label + info icon */}
       <div className="flex items-center gap-1.5 relative">
-        <span className="text-[11px] text-t3 font-medium">RPE</span>
+        <span className="text-[11px] text-t3 font-medium">How did that feel?</span>
         <button
           type="button"
           onClick={() => setShowTooltip((v) => !v)}
@@ -25,39 +23,36 @@ export function RpeInput({ value, onChange }: Props) {
           <Info size={13} />
         </button>
 
-        {/* Tooltip */}
         {showTooltip && (
           <div className="absolute left-0 top-5 z-20 w-64 bg-elevated border border-stroke rounded-lg p-3 text-[11px] text-t2 leading-relaxed shadow-lg">
-            <p className="font-semibold text-t1 mb-1">
-              Rate of Perceived Exertion
-            </p>
-            <p>
-              How hard that set felt on a scale of 1&ndash;10.
-            </p>
+            <p className="font-semibold text-t1 mb-1">Rate of Perceived Exertion</p>
+            <p>How hard the set felt. Maps to RPE 6–10.</p>
             <ul className="mt-1 space-y-0.5 text-t3">
-              <li>7 = could do 3 more reps</li>
-              <li>8 = could do 2 more</li>
-              <li>9 = could do 1 more</li>
-              <li>10 = maximum effort</li>
+              {EFFORT_OPTIONS.map((o) => (
+                <li key={o.rpe}>
+                  <span className="mr-1">{o.emoji}</span>
+                  {o.label} — RPE {o.rpe}
+                </li>
+              ))}
             </ul>
           </div>
         )}
       </div>
 
-      {/* Segment control */}
-      <div className="flex flex-wrap gap-1">
-        {RPE_VALUES.map((rpe) => (
+      <div className="grid grid-cols-5 gap-1">
+        {EFFORT_OPTIONS.map((o) => (
           <button
-            key={rpe}
+            key={o.rpe}
             type="button"
-            onClick={() => onChange(rpe)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
-              value === rpe
-                ? 'bg-teal-muted border-teal/30 text-teal'
-                : 'bg-elevated border-stroke text-t2'
+            onClick={() => onChange(o.rpe)}
+            aria-label={`${o.label} — RPE ${o.rpe}`}
+            className={`rounded-md py-1.5 text-lg leading-none border transition-colors ${
+              value === o.rpe
+                ? 'bg-teal-muted border-teal/30'
+                : 'bg-elevated border-stroke'
             }`}
           >
-            {rpe}
+            {o.emoji}
           </button>
         ))}
       </div>

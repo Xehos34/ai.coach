@@ -1,4 +1,5 @@
 import { RpeInput } from './RpeInput';
+import { effortFromRpe } from './effortScale';
 
 interface Props {
   index: number;
@@ -27,13 +28,8 @@ export function SetInputRow({
   onUncheck,
   onRpeChange,
 }: Props) {
-  // FIX (Gap 5): derive showRpe directly from isDone instead of useState.
-  // This removes the remount-reset bug: when ExerciseCardV2 changes a row's key
-  // (planned-${i} → dbSet.id), the component unmounts and showRpe resets to false.
-  // With stable keys (set-row-${i}) set in ExerciseCardV2, this wouldn't happen,
-  // but deriving from isDone is belt-and-suspenders: it also covers page refreshes
-  // mid-session where the row arrives already done.
-  const showRpe = isDone;
+  const showRpePicker = isDone && rpe == null;
+  const effort = effortFromRpe(rpe);
 
   const handleCheck = () => {
     if (isDone) {
@@ -41,10 +37,6 @@ export function SetInputRow({
     } else {
       onCheck();
     }
-  };
-
-  const handleRpeSelect = (value: number) => {
-    onRpeChange?.(value);
   };
 
   const inputClass = (done: boolean) =>
@@ -59,7 +51,7 @@ export function SetInputRow({
   return (
     <>
       <div
-        className={`grid grid-cols-[24px_1fr_1fr_32px] gap-2 items-center py-1 transition-opacity ${
+        className={`grid grid-cols-[24px_1fr_1fr_28px_32px] gap-2 items-center py-1 transition-opacity ${
           isDone ? 'opacity-50' : 'opacity-100'
         } ${
           isNext
@@ -67,12 +59,10 @@ export function SetInputRow({
             : 'border-l-2 border-l-transparent pl-2'
         }`}
       >
-        {/* Set number */}
         <span className="text-[11px] text-t4 text-center font-medium">
           {index + 1}
         </span>
 
-        {/* Weight input — editable even when done (allows correction via useUpdateSet) */}
         <input
           type="number"
           value={weight || ''}
@@ -81,7 +71,6 @@ export function SetInputRow({
           placeholder="kg"
         />
 
-        {/* Reps input — editable even when done */}
         <input
           type="number"
           value={reps || ''}
@@ -90,7 +79,14 @@ export function SetInputRow({
           placeholder="reps"
         />
 
-        {/* Check button — toggle when isDone; calls onUncheck when already done */}
+        <span
+          className="text-base leading-none text-center"
+          aria-label={effort ? `${effort.label} — RPE ${effort.rpe}` : undefined}
+          title={effort ? `${effort.label} — RPE ${effort.rpe}` : undefined}
+        >
+          {effort?.emoji ?? ''}
+        </span>
+
         <button
           type="button"
           onClick={handleCheck}
@@ -116,10 +112,9 @@ export function SetInputRow({
         </button>
       </div>
 
-      {/* RPE input: shown whenever isDone=true, no !rpe gate */}
-      {showRpe && onRpeChange && (
+      {showRpePicker && onRpeChange && (
         <div className="pl-8 pr-2 pb-1">
-          <RpeInput value={rpe} onChange={handleRpeSelect} />
+          <RpeInput value={rpe} onChange={onRpeChange} />
         </div>
       )}
     </>

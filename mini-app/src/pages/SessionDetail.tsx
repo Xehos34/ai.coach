@@ -2,6 +2,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useSessionDetail } from '@/features/history/useSessionDetail';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { effortFromRpe } from '@/components/ActiveWorkout/effortScale';
 
 export default function SessionDetail() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -41,11 +42,15 @@ export default function SessionDetail() {
                 {we.exercise.muscle_group_primary}
               </div>
               <ul className="text-sm space-y-1">
-                {we.workout_sets.map((s: any) => (
-                  <li key={s.id} className="tabular-nums">
-                    Set {s.set_number}: {s.weight_kg}kg × {s.reps} @ RPE {s.rpe ?? '-'}
-                  </li>
-                ))}
+                {we.workout_sets.map((s: any) => {
+                  const effort = effortFromRpe(s.rpe);
+                  return (
+                    <li key={s.id} className="tabular-nums">
+                      Set {s.set_number}: {s.weight_kg}kg × {s.reps}
+                      {effort ? ` · ${effort.emoji} ${effort.label}` : ' · —'}
+                    </li>
+                  );
+                })}
               </ul>
             </CardContent>
           </Card>

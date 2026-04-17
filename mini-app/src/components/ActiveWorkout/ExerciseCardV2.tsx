@@ -318,10 +318,11 @@ export function ExerciseCardV2({
           )}
 
           {/* Column headers */}
-          <div className="grid grid-cols-[24px_1fr_1fr_32px] gap-2 pl-2 pb-1 text-[9px] text-t4 font-semibold uppercase">
+          <div className="grid grid-cols-[24px_1fr_1fr_28px_32px] gap-2 pl-2 pb-1 text-[9px] text-t4 font-semibold uppercase">
             <span>#</span>
             <span className="text-center">kg</span>
             <span className="text-center">reps</span>
+            <span className="text-center">rpe</span>
             <span />
           </div>
 

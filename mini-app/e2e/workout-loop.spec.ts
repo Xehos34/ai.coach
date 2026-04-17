@@ -14,8 +14,9 @@ test('full workout loop: dashboard -> log set -> finish -> history', async ({ pa
   await expect(page.getByText('Barbell Bench Press')).toBeVisible({ timeout: 5_000 });
   await expect(page.getByText(/Exercise 1 \/ 1/)).toBeVisible();
 
-  // Log a set by tapping RPE 8 button
-  await page.getByRole('button', { name: '8' }).click();
+  // Log a set: tick check, then pick effort
+  await page.locator('button.w-7.h-7').first().click();
+  await page.getByRole('button', { name: 'Hard — RPE 8' }).click();
 
   // Rest sheet appears
   await expect(page.getByRole('heading', { name: 'Rest' })).toBeVisible({ timeout: 5_000 });
@@ -41,8 +42,7 @@ test('ActiveWorkout renders exercise card and controls', async ({ page }) => {
 
   await expect(page.getByText('Barbell Bench Press')).toBeVisible({ timeout: 5_000 });
   await expect(page.getByText(/Exercise 1 \/ 1/)).toBeVisible();
-  // Weight stepper and RPE buttons are present
-  await expect(page.getByRole('button', { name: '8' })).toBeVisible();
+  // Weight stepper and Finish button are present; RPE picker appears after check
   await expect(page.getByRole('button', { name: /Finish workout/i })).toBeVisible();
 });
 

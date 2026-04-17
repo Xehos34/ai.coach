@@ -8,8 +8,8 @@
     --bg: #141517;
     --raised: #1C1D21;
     --elevated: #232428;
-    --stroke: #2E2F34;
-    --stroke-light: #3A3B41;
+    --stroke: #3A3B41;
+    --stroke-light: #474852;
 
     --teal: #5EEAD4;
     --teal-muted: rgba(94, 234, 212, 0.08);
@@ -23,8 +23,8 @@
 
     --t1: #EDEDEF;
     --t2: #A1A1A8;
-    --t3: #65656D;
-    --t4: #45454C;
+    --t3: #9A9AA3;
+    --t4: #7A7A83;
 
     /* shadcn-compat aliases — all surfaces map to the v2 palette so existing
        tokens like bg-card, text-muted-foreground, border-border continue to

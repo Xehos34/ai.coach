@@ -32,7 +32,7 @@ function createWrapper() {
 describe('usePersonalRecords', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('deduplicates per exercise and returns top 4 sorted by 1RM desc', async () => {
+  it('deduplicates per exercise and returns all uniques sorted by 1RM desc', async () => {
     const rows = [
       { id: 'b1', exercise_id: 'e1', one_rep_max_kg: 107.5, source_weight_kg: 100, source_reps: 8, benchmark_date: '2026-04-16', exercises: { id: 'e1', name: 'Bench Press', muscle_group_primary: 'Chest' } },
       { id: 'b2', exercise_id: 'e1', one_rep_max_kg: 100, source_weight_kg: 95, source_reps: 8, benchmark_date: '2026-04-10', exercises: { id: 'e1', name: 'Bench Press', muscle_group_primary: 'Chest' } },
@@ -50,12 +50,13 @@ describe('usePersonalRecords', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     const records = result.current.data!;
-    // Should be top 4 unique exercises by 1RM desc
-    expect(records).toHaveLength(4);
+    // 5 unique exercises (b1+b2 dedup to one), sorted by 1RM desc
+    expect(records).toHaveLength(5);
     expect(records[0].exerciseName).toBe('Deadlift');
     expect(records[1].exerciseName).toBe('Squat');
     expect(records[2].exerciseName).toBe('Bench Press');
     expect(records[3].exerciseName).toBe('OHP');
+    expect(records[4].exerciseName).toBe('Curl');
 
     // b1 is this week (2026-04-16 is a Wednesday, week starts Mon 2026-04-13)
     expect(records[2].isNew).toBe(true);

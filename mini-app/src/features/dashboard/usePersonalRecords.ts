@@ -42,11 +42,10 @@ export function usePersonalRecords(userId: string | undefined) {
         }
       }
 
-      // Sort by 1RM desc, take top 4
+      // Sort by 1RM desc; return all (consumer groups/trims)
       unique.sort((a, b) => b.one_rep_max_kg - a.one_rep_max_kg);
-      const top4 = unique.slice(0, 4);
 
-      return top4.map((row) => {
+      return unique.map((row) => {
         const ex = row.exercises as unknown as { id: string; name: string; muscle_group_primary: string } | null;
         return {
           id: row.id,

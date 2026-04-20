@@ -7,10 +7,9 @@ vi.mock('@/features/dashboard/useToday');
 vi.mock('@/features/dashboard/useStreak');
 vi.mock('@/features/dashboard/useDashboardSummary');
 vi.mock('@/features/dashboard/useMuscleWork');
-vi.mock('@/features/dashboard/usePersonalRecords');
-vi.mock('@/features/dashboard/useRecentWorkouts');
+vi.mock('@/features/dashboard/useProgramWeeks');
 vi.mock('@/components/WeekCalendar', () => ({
-  default: ({ userId }: { userId: string }) => <div data-testid="week-calendar" />,
+  default: () => <div data-testid="week-calendar" />,
 }));
 vi.mock('@/components/StatStrip', () => ({
   default: (props: { workouts: number; volumeKg: number; prs: number }) => (
@@ -27,14 +26,8 @@ vi.mock('@/components/VolumeBars', () => ({
 vi.mock('@/components/MuscleWorkBars', () => ({
   default: () => <div data-testid="muscle-work-bars" />,
 }));
-vi.mock('@/components/ConsistencyHeatmap', () => ({
-  default: () => <div data-testid="consistency-heatmap" />,
-}));
-vi.mock('@/components/PersonalRecordsList', () => ({
-  default: () => <div data-testid="personal-records-list" />,
-}));
-vi.mock('@/components/RecentWorkoutsList', () => ({
-  default: () => <div data-testid="recent-workouts-list" />,
+vi.mock('@/components/ConsistencyWeeks', () => ({
+  default: () => <div data-testid="consistency-weeks" />,
 }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -54,15 +47,13 @@ import { useToday } from '@/features/dashboard/useToday';
 import { useStreak } from '@/features/dashboard/useStreak';
 import { useDashboardSummary } from '@/features/dashboard/useDashboardSummary';
 import { useMuscleWork } from '@/features/dashboard/useMuscleWork';
-import { usePersonalRecords } from '@/features/dashboard/usePersonalRecords';
-import { useRecentWorkouts } from '@/features/dashboard/useRecentWorkouts';
+import { useProgramWeeks } from '@/features/dashboard/useProgramWeeks';
 
 const mockUseToday = vi.mocked(useToday);
 const mockUseStreak = vi.mocked(useStreak);
 const mockUseSummary = vi.mocked(useDashboardSummary);
 const mockUseMuscle = vi.mocked(useMuscleWork);
-const mockUsePR = vi.mocked(usePersonalRecords);
-const mockUseRecent = vi.mocked(useRecentWorkouts);
+const mockUseProgramWeeks = vi.mocked(useProgramWeeks);
 
 function hookResult(data: unknown, isLoading = false) {
   return {
@@ -91,7 +82,7 @@ const activeProgram = {
 const summaryData = {
   statTiles: { workoutsCount: 5, totalVolumeKg: 56050, newPrsCount: 2 },
   volumeBars: Array.from({ length: 7 }, (_, i) => ({ day: `2026-04-${14 + i}`, volumeKg: i * 3000 })),
-  heatmap: Array.from({ length: 28 }, (_, i) => ({ day: `2026-03-${24 + (i % 7)}`, hasSession: i % 3 === 0 })),
+  heatmap: [],
 };
 
 const muscleData = [
@@ -99,12 +90,9 @@ const muscleData = [
   { muscle: 'Quads', volumeKg: 10000, sessions: 1, rank: 2 },
 ];
 
-const prData = [
-  { id: '1', exerciseId: 'e1', exerciseName: 'Bench', muscleGroup: 'Chest', oneRepMaxKg: 107.5, sourceWeightKg: 100, sourceReps: 8, benchmarkDate: '2026-04-16', isNew: true },
-];
-
-const recentData = [
-  { id: 's1', dayName: 'Push A', completedAt: '2026-04-16T10:00:00Z', durationMin: 52, totalVolumeKg: 12450, exerciseCount: 5, hadPr: true },
+const programWeeksData = [
+  { weekNumber: 1, planned: 4, completed: 4, isCurrent: false },
+  { weekNumber: 2, planned: 4, completed: 2, isCurrent: true },
 ];
 
 function setupPopulatedState() {
@@ -117,8 +105,7 @@ function setupPopulatedState() {
   mockUseStreak.mockReturnValue(hookResult({ weeks: 7, currentWeekProgress: 3, required: 4 }) as any);
   mockUseSummary.mockReturnValue(hookResult(summaryData) as any);
   mockUseMuscle.mockReturnValue(hookResult(muscleData) as any);
-  mockUsePR.mockReturnValue(hookResult(prData) as any);
-  mockUseRecent.mockReturnValue(hookResult(recentData) as any);
+  mockUseProgramWeeks.mockReturnValue(hookResult(programWeeksData) as any);
 }
 
 function setupLoadingState() {
@@ -126,23 +113,13 @@ function setupLoadingState() {
   mockUseStreak.mockReturnValue(hookResult(null, true) as any);
   mockUseSummary.mockReturnValue(hookResult(null, true) as any);
   mockUseMuscle.mockReturnValue(hookResult(null, true) as any);
-  mockUsePR.mockReturnValue(hookResult(null, true) as any);
-  mockUseRecent.mockReturnValue(hookResult(null, true) as any);
-}
-
-function setupEmptyState() {
-  mockUseToday.mockReturnValue(hookResult({ state: 'rest', nextDay: 'Legs', program: activeProgram }) as any);
-  mockUseStreak.mockReturnValue(hookResult({ weeks: 0, currentWeekProgress: 0, required: 4 }) as any);
-  mockUseSummary.mockReturnValue(hookResult({ statTiles: { workoutsCount: 0, totalVolumeKg: 0, newPrsCount: 0 }, volumeBars: [], heatmap: [] }) as any);
-  mockUseMuscle.mockReturnValue(hookResult([]) as any);
-  mockUsePR.mockReturnValue(hookResult([]) as any);
-  mockUseRecent.mockReturnValue(hookResult([]) as any);
+  mockUseProgramWeeks.mockReturnValue(hookResult(null, true) as any);
 }
 
 describe('Dashboard v2', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('renders all six widgets for populated state', async () => {
+  it('renders remaining widgets for populated state', async () => {
     setupPopulatedState();
     render(wrapper(<Dashboard />));
 
@@ -150,9 +127,15 @@ describe('Dashboard v2', () => {
     expect(screen.getByTestId('stat-strip')).toBeInTheDocument();
     expect(screen.getByTestId('volume-bars')).toBeInTheDocument();
     expect(screen.getByTestId('muscle-work-bars')).toBeInTheDocument();
-    expect(screen.getByTestId('consistency-heatmap')).toBeInTheDocument();
-    expect(screen.getByTestId('personal-records-list')).toBeInTheDocument();
-    expect(screen.getByTestId('recent-workouts-list')).toBeInTheDocument();
+    expect(screen.getByTestId('consistency-weeks')).toBeInTheDocument();
+  });
+
+  it('does not render PRs or History lists on Dashboard', async () => {
+    setupPopulatedState();
+    render(wrapper(<Dashboard />));
+    await screen.findByTestId('week-calendar');
+    expect(screen.queryByTestId('personal-records-list')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recent-workouts-list')).not.toBeInTheDocument();
   });
 
   it('renders skeletons for loading state', async () => {
@@ -166,7 +149,7 @@ describe('Dashboard v2', () => {
     setupPopulatedState();
     render(wrapper(<Dashboard />));
 
-    expect(await screen.findByText('Training')).toBeInTheDocument();
+    expect(await screen.findByText("Pablo's Training")).toBeInTheDocument();
     const streakDisplay = screen.getByTestId('streak-display');
     expect(streakDisplay).toHaveTextContent('7');
     expect(streakDisplay).toHaveTextContent('week streak');
@@ -186,15 +169,13 @@ describe('Dashboard v2', () => {
     expect(await screen.findByLabelText(/Switch to/)).toBeInTheDocument();
   });
 
-  it('renders section labels for all widget areas', async () => {
+  it('renders section labels for remaining widget areas', async () => {
     setupPopulatedState();
     render(wrapper(<Dashboard />));
 
-    await screen.findByText('Training');
+    await screen.findByText("Pablo's Training");
     expect(screen.getByText('Volume')).toBeInTheDocument();
     expect(screen.getByText('Muscle work')).toBeInTheDocument();
     expect(screen.getByText('Consistency')).toBeInTheDocument();
-    expect(screen.getByText('Personal records')).toBeInTheDocument();
-    expect(screen.getByText('History')).toBeInTheDocument();
   });
 });

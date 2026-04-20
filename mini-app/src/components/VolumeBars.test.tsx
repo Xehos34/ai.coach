@@ -11,8 +11,8 @@ describe('VolumeBars', () => {
     }));
 
     const { container } = render(<VolumeBars bars={bars} />);
-    const barDivs = container.querySelectorAll('[data-testid="volume-bars"] > div');
-    expect(barDivs).toHaveLength(7);
+    const barButtons = container.querySelectorAll('[data-testid="volume-bars"] button');
+    expect(barButtons).toHaveLength(7);
   });
 
   it('highlights today bar with bg-teal', () => {

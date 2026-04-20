@@ -6,8 +6,7 @@ import { useToday } from '@/features/dashboard/useToday';
 import { useStreak } from '@/features/dashboard/useStreak';
 import { useDashboardSummary } from '@/features/dashboard/useDashboardSummary';
 import { useMuscleWork } from '@/features/dashboard/useMuscleWork';
-import { usePersonalRecords } from '@/features/dashboard/usePersonalRecords';
-import { useRecentWorkouts } from '@/features/dashboard/useRecentWorkouts';
+import { useProgramWeeks } from '@/features/dashboard/useProgramWeeks';
 import { startSession } from '@/features/dashboard/startSession';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,9 +14,7 @@ import WeekCalendar from '@/components/WeekCalendar';
 import StatStrip from '@/components/StatStrip';
 import VolumeBars from '@/components/VolumeBars';
 import MuscleWorkBars from '@/components/MuscleWorkBars';
-import ConsistencyHeatmap from '@/components/ConsistencyHeatmap';
-import PersonalRecordsList from '@/components/PersonalRecordsList';
-import RecentWorkoutsList from '@/components/RecentWorkoutsList';
+import ConsistencyWeeks from '@/components/ConsistencyWeeks';
 
 interface AuthUser {
   id: string;
@@ -91,8 +88,12 @@ export default function Dashboard() {
   const streak = useStreak(user?.id);
   const summary = useDashboardSummary(user?.id);
   const muscleWork = useMuscleWork(user?.id);
-  const personalRecords = usePersonalRecords(user?.id);
-  const recentWorkouts = useRecentWorkouts(user?.id);
+
+  const todayProgram =
+    today.data && 'program' in (today.data as Record<string, unknown>)
+      ? (today.data as { program: { id?: string; current_week?: number; weeks_duration?: number } }).program
+      : null;
+  const programWeeks = useProgramWeeks(user?.id, todayProgram?.id, todayProgram?.current_week);
 
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains('dark'),
@@ -109,14 +110,25 @@ export default function Dashboard() {
   const state = today.data!;
   const streakWeeks = streak.data?.weeks ?? 0;
   const program = 'session' in (state as Record<string, unknown>)
-    ? (state as { program: { current_week?: number; program_name?: string; weeks_duration?: number } }).program
+    ? (state as { program: { id?: string; current_week?: number; program_name?: string; weeks_duration?: number } }).program
     : 'program' in (state as Record<string, unknown>)
-      ? (state as { program: { current_week?: number; program_name?: string; weeks_duration?: number } }).program
+      ? (state as { program: { id?: string; current_week?: number; program_name?: string; weeks_duration?: number } }).program
       : null;
 
-  const weekLabel = program?.current_week ? `Week ${program.current_week}` : '';
+  const weekLabel =
+    program?.current_week && program?.weeks_duration
+      ? `Week ${program.current_week}/${program.weeks_duration}`
+      : program?.current_week
+        ? `Week ${program.current_week}`
+        : '';
+  // Strip trailing "NNwk" / "NN wk" / "NN weeks" from the program name so we
+  // don't double-report the duration alongside the "Week X/Y" prefix.
   const splitLabel = program?.program_name
-    ? program.program_name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    ? program.program_name
+        .replace(/_/g, ' ')
+        .replace(/\s+\d+\s*(?:wk|week|weeks)\b/i, '')
+        .trim()
+        .replace(/\b\w/g, (c) => c.toUpperCase())
     : '';
   const subtitle = [weekLabel, splitLabel].filter(Boolean).join(' \u00b7 ');
   const greeting = user?.first_name ? `${user.first_name}'s Training` : 'My Training';
@@ -253,38 +265,23 @@ export default function Dashboard() {
           </WidgetCard>
         </Section>
 
-        {/* Consistency Heatmap */}
-        <Section label="Consistency">
+        {/* Consistency — weekly rows */}
+        <Section
+          label="Consistency"
+          right={program?.weeks_duration ? `${program.weeks_duration}-week plan` : undefined}
+        >
           <WidgetCard>
-            {summary.isLoading ? (
+            {programWeeks.isLoading ? (
               <Skeleton className="h-[100px] w-full" />
-            ) : summary.data ? (
-              <ConsistencyHeatmap cells={summary.data.heatmap} />
             ) : (
-              <p className="text-t3 text-sm">No consistency data</p>
+              <ConsistencyWeeks
+                weeks={programWeeks.data ?? []}
+                totalWeeks={program?.weeks_duration}
+              />
             )}
           </WidgetCard>
         </Section>
 
-        {/* Personal Records */}
-        <Section label="Personal records">
-          <WidgetCard>
-            {personalRecords.isLoading ? (
-              <Skeleton className="h-[120px] w-full" />
-            ) : (
-              <PersonalRecordsList records={personalRecords.data ?? []} />
-            )}
-          </WidgetCard>
-        </Section>
-
-        {/* Recent Workouts / History */}
-        <Section label="History" right="See all">
-          {recentWorkouts.isLoading ? (
-            <Skeleton className="h-[160px] w-full rounded-xl" />
-          ) : (
-            <RecentWorkoutsList sessions={recentWorkouts.data ?? []} />
-          )}
-        </Section>
       </main>
     </div>
   );

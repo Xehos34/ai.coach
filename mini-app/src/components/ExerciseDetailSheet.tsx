@@ -2,10 +2,11 @@ import { lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PersonalHistorySparkline } from './PersonalHistorySparkline';
+import ProgressionChart from './ProgressionChart';
 import { useExerciseHistory } from '@/features/library/useExerciseHistory';
 import { supabase } from '@/lib/supabase';
-import { extractYouTubeId } from '@/lib/youtube';
+import { extractYouTubeId, youtubeSearchUrl, openExternalLink } from '@/lib/youtube';
+import { PlayCircle } from 'lucide-react';
 
 const LiteYouTubeEmbed = lazy(() => import('react-lite-youtube-embed'));
 
@@ -62,12 +63,22 @@ export function ExerciseDetailSheet({ open, exercise, onClose, userId }: Props) 
         <SheetHeader>
           <SheetTitle className="text-2xl font-bold">{exercise.name}</SheetTitle>
         </SheetHeader>
-        {ytId && (
+        {ytId ? (
           <Suspense fallback={<Skeleton className="aspect-video w-full mt-4" />}>
             <div className="mt-4">
               <LiteYouTubeEmbed id={ytId} title={exercise.name} poster="hqdefault" />
             </div>
           </Suspense>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openExternalLink(youtubeSearchUrl(exercise.name))}
+            className="mt-4 w-full min-h-11 flex items-center justify-center gap-2 rounded-lg border border-stroke bg-raised px-3 text-sm font-semibold text-t1 hover:bg-elevated"
+            data-testid="watch-demo-link"
+          >
+            <PlayCircle className="h-4 w-4 text-red-500" strokeWidth={1.8} aria-hidden />
+            Watch demo on YouTube
+          </button>
         )}
         <dl className="mt-4 space-y-3">
           <div>
@@ -102,9 +113,13 @@ export function ExerciseDetailSheet({ open, exercise, onClose, userId }: Props) 
             </div>
           )}
           <div>
-            <dt className="text-xs uppercase text-muted-foreground">Your history</dt>
-            <dd>
-              <PersonalHistorySparkline data={history} />
+            <dt className="text-xs uppercase text-muted-foreground">Progression</dt>
+            <dd className="mt-2">
+              {history.length === 0 ? (
+                <div className="text-sm text-muted-foreground">No history yet</div>
+              ) : (
+                <ProgressionChart data={history} />
+              )}
             </dd>
           </div>
         </dl>
